@@ -1434,8 +1434,8 @@ export function frageOf(answer: string): string | null {
   return JA_NEIN_ANFANG.test(sentence) && !/\b(oder|or)\b/i.test(sentence) ? sentence : null
 }
 
-/** The band counts open pull requests up to this number; more than that shows as "100+". */
-export const PR_LIMIT = 100
+/** The band counts open pull requests and issues up to this number; more than that shows as "999+". */
+export const PR_LIMIT = 999
 
 /** The numbers in the JSON `gh pr list` / `gh issue list --json number` prints; null when it is no list. */
 export function ghNumbers(stdout: string): number[] | null {
@@ -1479,7 +1479,7 @@ export function superscript(count: number): string {
   return `⁺${digits}`
 }
 
-/** A count label (`3`, `100+`) as small raised characters (`³`, `¹⁰⁰⁺`). */
+/** A count label (`3`, `999+`) as small raised characters (`³`, `⁹⁹⁹⁺`). */
 export function raised(label: string): string {
   return [...label].map(c => (c === '+' ? '⁺' : /\d/.test(c) ? SUPERSCRIPT[Number(c)] : c)).join('')
 }

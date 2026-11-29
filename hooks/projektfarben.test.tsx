@@ -378,14 +378,14 @@ test('a name too long for the first row of the two-row band is cut with an ellip
   expect(nameBudget(50, { ...ZIEL, percent: null })).toBeGreaterThan(nameBudget(50, ZIEL))
 })
 
-test('the open pull requests are the length of the list gh prints; 100 shows as 100+', async () => {
+test('the open pull requests are the length of the list gh prints; 999 shows as 999+', async () => {
   expect(ghNumbers('[{"number":4},{"number":9}]')?.length).toBe(2)
   expect(ghNumbers('[]')).toEqual([])
   expect(ghNumbers('')).toBe(null)
   expect(ghNumbers('{"number":4}')).toBe(null)
   expect(ghNumbers('gh: not logged in')).toBe(null)
-  // gh is asked for 101: exactly 100 shows as it is, one more as 100+.
-  expect([0, 7, 99, 100, 101].map(prLabel)).toEqual(['0', '7', '99', '100', '100+'])
+  // gh is asked for 1000: exactly 999 shows as it is, one more as 999+.
+  expect([0, 7, 99, 100, 101, 999, 1000].map(prLabel)).toEqual(['0', '7', '99', '100', '101', '999', '999+'])
 })
 
 test("the sidebar's colors are learned: the mark most of a project's sessions carry", async () => {
@@ -828,8 +828,8 @@ test('the band counts the open pull requests with gh, at most every five minutes
   expect(await shown()).toBe('PRs: 2')
   // Pull requests, then issues.
   expect(asked).toEqual([
-    ['gh', 'pr', 'list', '--state', 'open', '--limit', '101', '--json', 'number'],
-    ['gh', 'issue', 'list', '--state', 'open', '--limit', '101', '--json', 'number'],
+    ['gh', 'pr', 'list', '--state', 'open', '--limit', '1000', '--json', 'number'],
+    ['gh', 'issue', 'list', '--state', 'open', '--limit', '1000', '--json', 'number'],
   ])
 
   // A turn within five minutes does not ask again; one after them does.
