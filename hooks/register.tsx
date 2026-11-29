@@ -531,7 +531,7 @@ const firstLine = (text: string): string => text.trim().split(/\r?\n/)[0]?.slice
 async function readOpen($: Engine, art: Art): Promise<{ numbers: number[] | null; note: string | null }> {
   try {
     const { exitCode, stdout, stderr } = await $.process.run(
-      // One more than the band shows: that is how "100" and "more than 100" are told apart.
+      // One more than the band shows: that is how "999" and "more than 999" are told apart.
       ['gh', art, 'list', '--state', 'open', '--limit', String(PR_LIMIT + 1), '--json', 'number'],
       { timeoutMs: 20_000 },
     )
