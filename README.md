@@ -121,15 +121,7 @@ Sessions, die schon laufen, laden den Mod bei ihrem nächsten Start.
 
 Es gelten immer die Namen des aktiven Modus: im Schlafmodus etwa `/projektfarbe moos`, bei den Symbolen `/projektfarbe fuchs`, im bunten Modus die bunten.
 
-37 Farben im bunten Modus:
-
-- Quadrate (`rot`, `grün`, …): 🟦 🟩 🟧 🟪 🟥 🟨 🟫 ⬛ ⬜
-- Kreise (`kreis-rot`, …): 🔵 🟢 🟠 🟣 🔴 🟡 🟤 ⚫ ⚪
-- Herzen (`herz-rosa`, `herz-türkis`, `herz-grau`, …): 🩷 🩵 ❤️ 💚 💙 💛 💜 🧡 🤎 🩶 🖤 🤍
-- Rauten (`raute-blau`, `raute-orange`): 🔷 🔶
-- Bücher (`buch-grün`, …): 📗 📕 📘 📙 📒
-
-Herzen, Rauten und Bücher haben im Band eigene Farbtöne, die sich von denen der Quadrate und Kreise unterscheiden.
+18 Farben: 🟦 🟩 🟧 🟪 🟥 🟨 🟫 ⬛ ⬜ und 🔵 🟢 🟠 🟣 🔴 🟡 🟤 ⚫ ⚪.
 
 ## Symbole
 
@@ -170,7 +162,7 @@ Der Schlafmodus nimmt den Farben die Reizwirkung, ohne die Projekte schwerer unt
 
 ## Wie die Farben vergeben werden
 
-- Ein neues Projekt bekommt die nächste Farbe, die noch kein anderes Projekt hat (erst die hellen Quadrate, dann die hellen Kreise, dann die gedeckten, danach Herzen, Rauten und Bücher). Sind alle 37 vergeben (bei den Symbolen alle 36, im Schlafmodus alle 10), entscheidet der Projektname.
+- Ein neues Projekt bekommt die nächste Farbe, die noch kein anderes Projekt hat (erst die hellen Quadrate, dann die hellen Kreise, dann der Rest). Sind alle 18 vergeben (bei den Symbolen alle 36, im Schlafmodus alle 10), entscheidet der Projektname.
 - Beim ersten Start übernimmt der Mod die Farbpunkte, die schon in der Seitenleiste stehen: Pro Projekt gilt der Punkt, den die meisten seiner Sessions tragen.
 - Deine Farben speichert der Mod lokal in seinem eigenen Speicher unter deinem Claude-Code-Konfigurationsordner. Der Mod selbst spricht nur mit den lokalen Session-Werkzeugen der Desktop-App und startet `gh`; nur `gh` redet dabei mit GitHub, mit deiner eigenen Anmeldung.
 
@@ -195,9 +187,9 @@ Der Schlafmodus nimmt den Farben die Reizwirkung, ohne die Projekte schwerer unt
 - Der Prozentwert ist der von Claude Code gemeldete Füllstand des Fensters; er kann von der Zahl in `/context` leicht abweichen.
 - Hast du einen Session-Namen selbst vergeben, fragt die App einmal nach, bevor der Mod den Farbpunkt davorsetzt. Sagst du nein, fragt sie für diesen Namen nicht wieder.
 - Sortierst du die Seitenleiste nach Namen, ordnet sie nach Farbe (im Schlafmodus nach Form).
-- Beginnt ein Session-Name schon mit einem der Symbole, einem Herz oder einem Buch (etwa „🔥 Hotfix“), hält der Mod es für seine Marke und ersetzt es, in jedem Modus.
+- Beginnt ein Session-Name schon mit einem der Symbole (etwa „🔥 Hotfix“), hält der Mod es für seine Marke und ersetzt es, in jedem Modus.
 - Das Umschalten zwischen den Modi benennt alle offenen Sessions um; bei Namen, die du selbst vergeben hast, fragt die App wieder nach.
-- Im Schlafmodus gibt es 10 Plätze statt 37, weil sich gedämpfte Farben weniger weit voneinander entfernen lassen. Mit mehr Projekten wiederholen sich Formen und Farben.
+- Im Schlafmodus gibt es 10 Plätze statt 18, weil sich gedämpfte Farben weniger weit voneinander entfernen lassen. Mit mehr Projekten wiederholen sich Formen und Farben.
 - Die Bandfarben des Schlafmodus sind für dunkle Terminal-Hintergründe gewählt; auf hellem Grund wirken sie blass.
 - Die CI-Zeile kennt nur den gepushten Stand mit Upstream (`git push -u`); ein Branch ohne Upstream oder ein Repository, dessen CI nur auf PRs läuft und noch keinen hat, zeigt keine Zeile. Ihre Prozentzahl ist eine Vorhersage aus dem letzten grünen Lauf: Haben sich die Tests seither stark verändert, weicht sie ab, und ein Job, der scheitert, endet früher als sein Vergleich. Welche Tests rot sind, zeigt sie nicht, nur welcher Job; das steht hinter dem Klick. Ein Job, der nie grün war, hat keine Prozentzahl.
 - Ein Name, der selbst mit einer dieser Formen und einem Leerzeichen beginnt (zum Beispiel `■ Aufgaben`), wird vom Mod wie eine Farbmarke behandelt.

@@ -72,7 +72,7 @@ These keys hold existing users' data: renaming them or changing their format nee
 ### Rules that span both files
 
 - Project = basename of the session's folder, compared case-insensitively. A path under `.claude/worktrees/` counts as its repository; anything under `scratch-workspaces/` and drive roots have no project.
-- A new project gets the first color in its set's `reihenfolge` that no project has yet; with all of the set's colors taken (37 bright ones, 36 symbols, or 10 in sleep mode), a hash of the name decides.
+- A new project gets the first color in its set's `reihenfolge` that no project has yet; with all of the set's colors taken (18, 36 symbols, or 10 in sleep mode), a hash of the name decides.
 - A title's marks are recognised across all sets (`markOf`, `stripMark` strip every leading mark), so switching sets replaces a mark instead of stacking one. Marks of a `strikt` set are plain text shapes and only count in front of a space or the end, so a title like `▲Plan` is left alone.
 - The sleep set uses shapes, not emoji, because a session title is plain text and emoji colors belong to the system: on Windows the moon phases and several nature emoji render vivid. Only the band can carry a muted color. Its hexes stay under 0.06 chroma (OKLCH) and at least 5 apart (OKLab x100); a test holds them to that.
 - Placeholder titles (`New session`, `Untitled`, …) mean "not named yet" (`planTitle` → `unnamed`): no rename, retry later.

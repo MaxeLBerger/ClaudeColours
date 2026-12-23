@@ -44,37 +44,13 @@ export const FARBEN: readonly Farbe[] = [
   { name: 'kreis-braun', mark: '🟤', hex: '#b45309' },
   { name: 'kreis-schwarz', mark: '⚫', hex: '#6b7280' },
   { name: 'kreis-weiss', mark: '⚪', hex: '#94a3b8' },
-  // Hearts, diamonds and books: shades of their own in the band, so a second red is not the first one's.
-  { name: 'herz-rosa', mark: '🩷', hex: '#f472b6' },
-  { name: 'herz-tuerkis', mark: '🩵', hex: '#22d3ee' },
-  { name: 'herz-rot', mark: '❤️', hex: '#e11d48' },
-  { name: 'herz-gruen', mark: '💚', hex: '#16a34a' },
-  { name: 'herz-blau', mark: '💙', hex: '#2563eb' },
-  { name: 'herz-gelb', mark: '💛', hex: '#fde047' },
-  { name: 'herz-lila', mark: '💜', hex: '#c084fc' },
-  { name: 'herz-orange', mark: '🧡', hex: '#fb923c' },
-  { name: 'raute-blau', mark: '🔷', hex: '#60a5fa' },
-  { name: 'raute-orange', mark: '🔶', hex: '#ea580c' },
-  { name: 'buch-gruen', mark: '📗', hex: '#15803d' },
-  { name: 'buch-rot', mark: '📕', hex: '#b91c1c' },
-  { name: 'buch-blau', mark: '📘', hex: '#0ea5e9' },
-  { name: 'buch-orange', mark: '📙', hex: '#f59e0b' },
-  { name: 'buch-gelb', mark: '📒', hex: '#facc15' },
-  { name: 'herz-braun', mark: '🤎', hex: '#92400e' },
-  { name: 'herz-grau', mark: '🩶', hex: '#a1a1aa' },
-  { name: 'herz-schwarz', mark: '🖤', hex: '#475569' },
-  { name: 'herz-weiss', mark: '🤍', hex: '#e2e8f0' },
 ]
 
-/** The order a new project is handed a color in: bright squares, bright circles, the dull ones, then the rest. */
+/** The order a new project is handed a color in: bright squares, bright circles, then the dull ones. */
 const REIHENFOLGE = [
   'blau', 'gruen', 'orange', 'lila', 'rot', 'gelb',
   'kreis-blau', 'kreis-gruen', 'kreis-orange', 'kreis-lila', 'kreis-rot', 'kreis-gelb',
   'braun', 'kreis-braun', 'schwarz', 'kreis-schwarz', 'weiss', 'kreis-weiss',
-  'herz-rosa', 'herz-tuerkis', 'herz-rot', 'herz-gruen', 'herz-blau',
-  'herz-gelb', 'herz-lila', 'herz-orange', 'raute-blau', 'raute-orange',
-  'buch-gruen', 'buch-rot', 'buch-blau', 'buch-orange', 'buch-gelb',
-  'herz-braun', 'herz-grau', 'herz-schwarz', 'herz-weiss',
 ]
 
 /**
@@ -946,15 +922,12 @@ export function assignFarben(
 export function findFarbe(input: string, satz: Satz = BUNT): Farbe | undefined {
   const text = input.trim()
 
-  return byName(satz, asciiName(text)) ?? satz.farben.find(f => text.startsWith(bareMark(f)))
+  return byName(satz, asciiName(text)) ?? satz.farben.find(f => text.startsWith(f.mark))
 }
-
-/** A mark without its variation selector (the red heart's): a title may have lost it. */
-const bareMark = (farbe: Farbe): string => farbe.mark.replace(/\uFE0F$/, '')
 
 /** True when the title starts with this mark (a plain-text mark needs a space or the end after it). */
 function carries(text: string, farbe: Farbe, satz: Satz): boolean {
-  if (!text.startsWith(bareMark(farbe))) {
+  if (!text.startsWith(farbe.mark)) {
     return false
   }
   const after = text.charAt(farbe.mark.length)
@@ -979,7 +952,7 @@ export function markOf(title: string, only?: Satz): Farbe | undefined {
 export function stripMark(title: string): string {
   let text = title.trim()
   for (let farbe = markOf(text); farbe !== undefined; farbe = markOf(text)) {
-    text = text.slice(bareMark(farbe).length).replace(/^\uFE0F/, '').trim()
+    text = text.slice(farbe.mark.length).replace(/^️/, '').trim()
   }
 
   return text
