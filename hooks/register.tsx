@@ -97,6 +97,7 @@ import {
   SAETZE,
   satzOf,
   SCHLAFSAETZE,
+  SYMBOLE,
   shortName,
   superscript,
   toListed,
@@ -1003,16 +1004,20 @@ async function choose($: Engine, farbe: Farbe | null): Promise<string> {
   return `${now.mark} ${project} ist jetzt ${now.name}; ${renamed} Session(s) umbenannt.`
 }
 
-/** Switches the color set (sleep mode or back) and recolors every open session to it. */
+/** What a set other than the bright one is called in the command's answers. */
+const satzName = (satz: Satz): string =>
+  SCHLAFSAETZE.includes(satz) ? `Schlafmodus (${satz.label})` : `Modus „${satz.label}“`
+
+/** Switches the color set (symbols, sleep mode or back) and recolors every open session to it. */
 async function switchSatz($: Engine, satz: Satz): Promise<string> {
   await $.store.set('modus', satz.id)
   await update($, view, v => ({ ...v, isPicking: false }))
   await refreshView($, await $.session.cwd())
   const renamed = await recolorAll($, null).catch(() => 0)
 
-  return satz === BUNT
-    ? `Bunte Farben wieder an; ${renamed} Session(s) umbenannt.`
-    : `Schlafmodus (${satz.label}) an; ${renamed} Session(s) umbenannt.`
+  const what = satz === BUNT ? 'Bunte Farben wieder an' : `${satzName(satz)} an`
+
+  return `${what}; ${renamed} Session(s) umbenannt.`
 }
 
 /** At the session's start: learn the sidebar's colors once, draw the band, mark the title. */
@@ -1265,6 +1270,7 @@ const hilfe = (satz: Satz): string =>
     '                         Symbole im Band: ✧ Fable fragen (goldener Lehrer, wenn es wichtig ist), ✦ Opus-Meinung, ↑ Review + PR, ✉ Handoff, ▣ Stack neu bauen (nur mit Compose-Datei), ▷ Dev-Server (▶ läuft hier: öffnen; sonst starten), ✓ Prüfen (e2e), ⇉ Merge + Issues, ☰ Übersicht, ⚙ Einstellungen (Farbe, Modus, ausblenden)',
     '/projektfarbe dev        welche Dev-Server laufen: aus diesem Ordner, aus einem anderen, und was sonst lauscht',
     '/projektfarbe prompts    die Prompts hinter den Band-Knöpfen als Text, zum Prüfen',
+    '/projektfarbe symbole    Symbole (Klee, Welle, Fuchs …) statt bunter Punkte',
     '/projektfarbe schlaf     Schlafmodus: ruhige Farben, Formen statt bunter Punkte',
     '/projektfarbe bunt       zurück zu den bunten Farben',
     '',
@@ -1331,7 +1337,7 @@ export const register: Register = on => {
     await $.command.register({
       name: 'projektfarbe',
       description: 'Farbe dieses Projekts zeigen oder ändern (Farbpunkt vor den Session-Namen)',
-      argumentHint: '[farbe | standard | alle | status | übersicht | band | breite | dev | schlaf | bunt]',
+      argumentHint: '[farbe | standard | alle | status | übersicht | band | breite | dev | symbole | schlaf | bunt]',
     })
     // In the background, so the session start never waits on the app.
     void startUp($, e.cwd).catch(() => undefined)
@@ -1417,7 +1423,7 @@ export const register: Register = on => {
       const head =
         state.project === null
           ? 'Diese Session liegt in keinem Projektordner.'
-          : `${state.mark ?? ''} ${state.project}: ${name}${satz === BUNT ? '' : ` (Schlafmodus, ${satz.label})`}`
+          : `${state.mark ?? ''} ${state.project}: ${name}${satz === BUNT ? '' : `, ${satzName(satz)}`}`
 
       const neu = (count: number): string => (count > 0 ? ` (${count} neu)` : '')
       const prs =
@@ -1504,6 +1510,9 @@ export const register: Register = on => {
     if (arg === 'bunt') {
       return { text: await switchSatz($, BUNT) }
     }
+    if (arg === 'symbole') {
+      return { text: await switchSatz($, SYMBOLE) }
+    }
     if (arg === 'schlaf' || arg.startsWith('schlaf ')) {
       const wanted = arg.slice('schlaf'.length).trim()
       const sleep = wanted === '' ? SCHLAFSAETZE[0] : findSatz(wanted)
@@ -1550,7 +1559,7 @@ export const register: Register = on => {
         </Box>
       )
     const satz = satzOf(state.satz)
-    const isCalm = satz !== BUNT
+    const isCalm = satz.strikt
     const pick = async (farbe: Farbe): Promise<void> => {
       $.ui.toast(await choose($, farbe))
     }
@@ -2065,7 +2074,7 @@ export const register: Register = on => {
     const state = await read($, panel)
     const satz = await satzNow($)
     const picks = await picksOf($, satz)
-    const isCalm = satz !== BUNT
+    const isCalm = satz.strikt
     const gruppen = state.daten?.gruppen ?? []
     const isStatus = (state.ansicht ?? EMPTY_PANEL.ansicht) === 'status'
     const zaehler = state.daten === null ? null : uebersichtZaehler(state.daten)
