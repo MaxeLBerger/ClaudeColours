@@ -100,6 +100,7 @@ import {
   stackPrompt,
   upgradePrompt,
   zaehlerBreite,
+  forgejoUrl,
 } from './colors'
 
 /**
@@ -881,6 +882,63 @@ test("the project's color and name link to the repository, read once per folder"
   await $.turn.complete(TURN)
   await clock.settle()
   expect(asked.filter(argv => argv[1] === 'repo')).toHaveLength(1)
+})
+
+test('a git32 address is read from the remotes, without a login in it', () => {
+  const url = 'https://git32.com/32high/ChartCombo'
+  for (const remote of [
+    'https://git32.com/32high/ChartCombo.git',
+    'https://max:geheim@git32.com/32high/ChartCombo.git',
+    'https://git32.com/32high/ChartCombo/',
+    'git@git32.com:32high/ChartCombo.git',
+    'ssh://git@git32.com:2222/32high/ChartCombo.git',
+  ]) {
+    expect(forgejoUrl(`origin\t${remote} (fetch)\r\norigin\t${remote} (push)\r\n`)).toBe(url)
+  }
+  expect(forgejoUrl('kopie\thttps://git32.com/a/b.git (fetch)\norigin\thttps://git32.com/c/d.git (fetch)')).toBe(
+    'https://git32.com/c/d',
+  )
+  expect(forgejoUrl('origin\thttps://github.com/me/beta.git (fetch)\nzwei\tgit@git32.com:c/d.git (fetch)')).toBe(
+    'https://git32.com/c/d',
+  )
+  for (const remote of ['', 'origin\thttps://github.com/me/beta.git (fetch)', 'origin\thttps://git32.com.example.org/a/b (fetch)', 'origin\tC:/git32.com/a/b (fetch)']) {
+    expect(forgejoUrl(remote)).toBe(null)
+  }
+})
+
+test('a repository on git32 is linked, and its counts and CI open their pages there, not through gh', async ($, on) => {
+  const self = { sessionId: 'local_b', title: 'Neu', cwd: BETA }
+  const asked: string[][] = []
+  const clock = mock.clock(on)
+  mock.store(on)
+  on('mcp.call', fakeDesktop(self, []).hook)
+  on('command.register', () => ({ value: { command: 'projektfarbe' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.cwd', () => ({ value: self.cwd }))
+  on('process.run', (_, e) => {
+    asked.push([...e.argv])
+    if (e.argv[0] === 'git' && e.argv[1] === 'remote') {
+      const stdout = 'origin\thttps://git32.com/me/beta.git (fetch)\norigin\thttps://git32.com/me/beta.git (push)\n'
+
+      return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    }
+
+    // Any opener works; gh knows no GitHub remote here, and git no pushed head.
+    return e.argv[0] === 'gh' || e.argv[0] === 'git' ? ghFails('none of the git remotes point to a known GitHub host') : ghList([])
+  })
+
+  await $.session.start({ cwd: self.cwd, surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect((await ui.findAll({ type: 'Link' })).map(link => link.props.href)).toEqual(['https://git32.com/me/beta'])
+  await ui.press({ key: 'prs' })
+  await ui.press({ key: 'issues' })
+  await ui.press({ key: 'ci' })
+  await ui.unmount()
+
+  const opened = asked.map(argv => argv[argv.length - 1]).filter(arg => arg?.startsWith('https://git32.com/'))
+  expect(opened).toEqual(['pulls', 'issues', 'actions'].map(page => `https://git32.com/me/beta/${page}`))
+  expect(asked.some(argv => argv.includes('--web'))).toBe(false)
 })
 
 test('without an address the name stays plain text, and the next count asks again', async ($, on) => {
