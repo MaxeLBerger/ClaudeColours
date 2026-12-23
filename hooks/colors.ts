@@ -214,56 +214,6 @@ export function reviewPrompt(projekt: string): string {
 }
 
 /**
- * What the handoff button sends the session, as the person's own words: a message for a fresh session
- * that carries on where this one stands. It holds what the repository cannot tell, and leaves out what
- * the new session reads there itself; it is written so it can be pasted as the first message. Nothing is
- * started or changed: the person decides what to do with the text.
- */
-export function handoffPrompt(projekt: string): string {
-  return [
-    `Schreib mir eine Übergabe für eine frische Session, die an „${projekt}“ da weitermacht, wo wir gerade stehen.`,
-    'Sie soll enthalten, was die neue Session braucht und nicht aus dem Repository erfährt: das Ziel, was schon erledigt und entschieden ist (mit dem Grund), was offen ist und womit es weitergeht, wo es hakt oder riskant ist, und welche Dateien, Branches oder PRs betroffen sind. Was sie selbst lesen kann (Code, git log, CLAUDE.md), lass weg und nenne nur, wo sie nachsehen soll. Keine Gesprächsgeschichte, keine Füllsätze.',
-    'Schreib sie so, dass ich sie unverändert als erste Nachricht in eine neue Session einfügen kann. Ändere nichts und starte nichts.',
-  ].join('\n\n')
-}
-
-/**
- * What the merge button sends the session, as the person's own words: bring the open pull requests into
- * the main branch in a sensible order, and solve the issues that fit, merging those too. Pressing the
- * button is the go-ahead for merging; the limits keep it safe (green checks, no force, no drafts) and
- * what needs a decision stays open and is named.
- */
-export function mergePrompt(projekt: string): string {
-  return [
-    `Bring die offenen PRs in „${projekt}“ sinnvoll in den Hauptzweig und löse passende Issues gleich mit.`,
-    [
-      '1. PRs: Sieh dir alle offenen PRs an (gh pr list) und lege eine sinnvolle Reihenfolge fest: erst die unabhängigen, dann die, die darauf aufbauen oder dieselben Dateien ändern. Merge jeden PR, dessen Checks grün sind und der keine offenen Befunde hat. Bei einem Konflikt: löse ihn, wenn er eindeutig ist, und lass die Checks neu laufen. Prüfe nach jedem Merge den nächsten gegen den neuen Stand.',
-      '2. Issues: Suche danach die offenen Issues, die klar und klein genug sind oder die der neue Stand schon löst (gh issue list). Löse jedes in einem eigenen Branch mit eigenem PR („Closes #n“), lass die Tests laufen und merge ihn, wenn die Checks grün sind. Was der Stand ohnehin schon erledigt, schließt du mit einem Hinweis.',
-    ].join('\n'),
-    'Grenzen: kein Force-Push, nichts an der Historie des Hauptzweigs ändern, keine Entwürfe mergen. Was rot ist, eine Entscheidung von mir braucht oder unklar bleibt, lässt du liegen und nennst es mir mit dem Grund. Am Ende gibst du mir eine kurze Liste: was gemerged ist, was gelöst wurde und was offen blieb.',
-  ].join('\n\n')
-}
-
-/**
- * What the check button sends the session, as the person's own words: static checks, then tests for the
- * change, then the real flow in a browser (Playwright), and, where there is a Docker stack, a read of its
- * health. It may write tests and set up Playwright, and nothing beyond that: no push, no merge, no tests
- * weakened. Where a step cannot be done it stops and says why.
- */
-export function pruefenPrompt(projekt: string): string {
-  return [
-    `Prüf „${projekt}“ gründlich, bevor ich es weitergebe: erst die statische Prüfung, dann die Tests, dann der echte Ablauf im Browser.`,
-    [
-      '1. Qualität: Lass Lint, Typprüfung und Formatierung des Projekts über die geänderten Dateien laufen (siehe CLAUDE.md oder README) und behebe, was sie finden. Keine Regeln abschwächen, nichts mit Ausnahmen stummschalten.',
-      '2. Tests: Sieh dir an, was seit dem Abzweig vom Basis-Branch geändert ist, und schreib Tests für die Pfade, die noch keiner abdeckt: Tests, die ohne die Änderung rot wären. Lass danach die ganze Suite laufen. Produktivcode änderst du dafür nicht; findest du darin einen Fehler, nenne ihn mir.',
-      '3. E2E: Starte die App wirklich und geh den geänderten Ablauf mit Playwright durch. Nutze die Skills und Skripte des Projekts, falls es welche gibt (siehe CLAUDE.md und .claude/skills); fehlt Playwright, richte es minimal ein und sag mir, was du installiert hast. Mach Screenshots der wichtigen Stellen. Wo es schon Snapshots gibt, melde Abweichungen, statt sie ungefragt zu aktualisieren. Lohnt sich der Durchlauf als bleibender Test, leg ihn als Spec an.',
-      '4. Stack: Läuft ein Docker-Stack dieses Projekts, sieh danach in Container-Status und Logs nach Fehlern. Das ist nur lesen.',
-    ].join('\n'),
-    'Grenzen: nichts pushen, nichts mergen, keine Tests löschen oder abschwächen. Lässt sich die App nicht starten oder braucht ein Schritt meine Entscheidung, halte an und sag mir, woran es liegt, statt es zu umgehen. Am Ende eine kurze Liste: was geprüft ist, was du geändert hast, was rot blieb und was du nicht prüfen konntest.',
-  ].join('\n\n')
-}
-
-/**
  * What the stack button sends the session, as the person's own words: rebuild the repository's Docker
  * stack from this folder and check that it runs this state. It runs where the project has a compose file.
  * Pressing it is the go-ahead for building and starting; the limits keep a stack with real data safe (no
@@ -686,39 +636,6 @@ export const PROMPT_INFO = [
     text: reviewPrompt,
   },
   {
-    key: 'handoff',
-    name: 'Handoff',
-    does: 'Schreibt eine Übergabe für eine frische Session, zum Einfügen als erste Nachricht.',
-    checks: [
-      'Verlangt, was das Repository nicht verrät, und lässt Lesbares (Code, git log, CLAUDE.md) weg.',
-      'Ändert und startet nichts.',
-    ],
-    text: handoffPrompt,
-  },
-  {
-    key: 'merge',
-    name: 'Merge',
-    does: 'Mergt die offenen PRs in sinnvoller Reihenfolge und löst passende Issues mit, auch diese werden gemergt.',
-    checks: [
-      'Gemergt wird nur bei grünen Checks, auch bei den neuen Issue-PRs.',
-      'Kein Force-Push, keine Änderung an der Historie des Hauptzweigs, keine Entwürfe.',
-      'Was rot ist, eine Entscheidung braucht oder unklar bleibt, bleibt liegen und wird mit Grund genannt.',
-    ],
-    text: mergePrompt,
-  },
-  {
-    key: 'pruefen',
-    name: 'Prüfen (e2e)',
-    does: 'Prüft die Änderung in vier Schritten: Qualität, Tests für den Diff, der echte Ablauf mit Playwright und, wo es einen Stack gibt, ein Blick in seine Logs.',
-    checks: [
-      'Die Reihenfolge ist Qualität, Tests, E2E, Stack.',
-      'Playwright darf eingerichtet werden, und die Session sagt, was sie installiert hat.',
-      'Kein Push, kein Merge, keine gelöschten oder abgeschwächten Tests; Snapshots werden gemeldet, nicht ungefragt erneuert.',
-      'Der Stack wird nur gelesen.',
-    ],
-    text: pruefenPrompt,
-  },
-  {
     key: 'stack',
     name: 'Stack neu bauen',
     does: 'Baut den Docker-Stack des Projekts auf dem Stand des Ordners neu und prüft, dass er diesen Stand läuft. Der Knopf erscheint nur, wo eine Compose-Datei liegt.',
@@ -1118,13 +1035,12 @@ export type BandInhalt = {
 }
 
 // The band's actions are drawn as vector icons where the surface has `Svg` (the desktop, not the
-// terminal, which keeps the text glyphs). They are one family (the Docker logo is the one exception, and
-// the written-out e2e has a width of its own), so they share height, weight and
+// terminal, which keeps the text glyphs). They are one family (the Docker logo is the one exception), so they share height, weight and
 // color: text glyphs next to them sat lower, smaller and darker. An `Svg` is an image and does not take
 // the theme's text color, so the stroke is one mid gray that reads on the light and the dark theme alike.
 // Line icons on a 24 grid. The golden teacher (Fable) is the opinion's cap in gold and stands out on purpose.
 export const ICON_SVG_COLOR = '#666c78'
-/** The green of the check on the merge icon: mid-tone, like the gray, so it reads on both themes. */
+/** The green of the rebuild arrow and the dev server's dot: mid-tone, like the gray, so it reads on both themes. */
 export const ICON_SVG_OK = '#2ea35e'
 /** Docker's own blue, for its logo: an image takes no theme color, and this one reads on both themes. */
 export const DOCKER_BLUE = '#2496ED'
@@ -1188,13 +1104,6 @@ export const ICON_SVG = {
       '<circle cx="5" cy="5" r="2"/><circle cx="5" cy="14" r="2"/><path d="M5 7v5"/><path d="M13 10V8a3 3 0 0 0-3-3H8"/><path d="m9.6 3.4-1.6 1.6 1.6 1.6"/><circle cx="16" cy="16" r="4.5"/><path d="M19.3 19.3 22 22"/>',
     ),
   },
-  // A letter in flight, speed lines behind it: the handoff to a fresh session.
-  handoff: {
-    alt: 'Handoff',
-    source: svgIcon(
-      '<g transform="rotate(-9 14.5 12)"><rect x="7.5" y="6.5" width="14.5" height="11" rx="2"/><path d="m8 8.5 6.8 5.2L21.5 8.5"/></g><path d="M2 9.5h3M1 12.5h4M2.5 15.5h2.5"/>',
-    ),
-  },
   // The Docker whale carrying its containers, with a green circular arrow: rebuild the stack. The logo is
   // the one exception to the gray line family: it is drawn as the original, filled in Docker's blue, and
   // wider than tall, so it has a size of its own. The band shows it only where a compose file lies.
@@ -1219,26 +1128,6 @@ export const ICON_SVG = {
     width: 18,
     height: 10.4,
   },
-  // "e2e" written out, the 2 in the check's green: check the change, tests and the real flow in a browser.
-  // Round letters with an open counter (narrow ones read as "0 2 0" at this size), so it is wider than the
-  // square, as wide as its field takes: a size of its own.
-  pruefen: {
-    alt: 'Prüfen: Tests und e2e',
-    source: svgIcon(
-      `<path d="M2.125 12h10a5 5 0 1 0-1.46 3.54"/><path d="M15.275 9.6a3.6 3.6 0 1 1 6.72 1.8C21.2 14 17.8 15.8 15.275 18h7.2" stroke="${ICON_SVG_OK}"/><path d="M25.725 12h10a5 5 0 1 0-1.46 3.54"/>`,
-      '0 0 37.9 24',
-    ),
-    // The viewBox's proportions (37.9 by 24) at the height of the drawing.
-    width: 21,
-    height: 13.3,
-  },
-  // A merge (two commits flowing into one) with a green check: the open pull requests, merged.
-  merge: {
-    alt: 'Offene PRs mergen',
-    source: svgIcon(
-      `<circle cx="5" cy="4.5" r="2"/><circle cx="5" cy="16.5" r="2"/><circle cx="14" cy="10.5" r="2"/><path d="M5 6.5v8"/><path d="M5 6.5v.5a3.5 3.5 0 0 0 3.5 3.5h3.5"/><path d="m12.5 17.5 3.2 3.2 6-6.7" stroke="${ICON_SVG_OK}" stroke-width="2.25"/>`,
-    ),
-  },
   // A wrench: the repair popup (UI, repo, upgrade), each a new session with an audit and a playbook.
   repair: {
     alt: 'Reparieren',
@@ -1262,14 +1151,14 @@ export const ICON_SVG = {
 export const ICON_BOX = 3
 export const ICON_GAP = 1
 const BLOCK_CELLS = 2
-// The band's actions: Fable, opinion, review + PR, handoff, (stack), check, merge, repair at the left; overview, settings at the right
+// The band's actions: Fable, opinion, review + PR, (stack), (dev), repair at the left; overview, settings at the right
 // (the gauge, drawn beside them, is counted apart).
-export const ACTION_COUNT = 9
-// The merge action also shows the number of open pull requests next to its icon: its field is this many
-// cells wider.
-export const MERGE_EXTRA = 1
+export const ACTION_COUNT = 6
 // The overview and the settings stand at the right edge, beside the gauge; the other actions stand left.
 export const SETTING_COUNT = 2
+// What the band keeps free after `CI:`, in characters: a blank and the widest reading (`◔ 99 %`). Always the
+// same, so a run that starts, counts up or ends never switches the band's layout.
+const CI_ZEICHEN = 7
 // The shortest a name is cut to before the band lets the row run over instead.
 const NAME_MIN = 8
 
@@ -1328,15 +1217,21 @@ export function bandBreite(stufe: BandStufe, inhalt: BandInhalt, isMono = false)
   const group = (n: number, extra = 0): number => n * ICON_BOX + extra + (n - 1) * m.iconGap
   const left = [
     BLOCK_CELLS + (1 + inhalt.name) * m.name,
-    group(total - SETTING_COUNT, MERGE_EXTRA + (inhalt.hasDev === true ? devZellen(inhalt.devPort ?? null) - ICON_BOX : 0)),
+    group(total - SETTING_COUNT, inhalt.hasDev === true ? devZellen(inhalt.devPort ?? null) - ICON_BOX : 0),
     (4 + inhalt.prs) * m.text,
     (7 + inhalt.issues) * m.text,
+    ciZellen(isMono),
   ]
   const gauge = inhalt.percent === null ? 0 : kontextZellen(inhalt.percent, form.hasPercent) + m.iconGap
   const right = [gauge + group(SETTING_COUNT)]
   const nodes = [...left, ...right]
 
   return nodes.reduce((sum, cells) => sum + cells, 0) + (left.length - 1 + right.length - 1 + 1) * gapCells
+}
+
+/** The cells the CI takes in the band: `CI:` and the room kept for its reading. */
+export function ciZellen(isMono = false): number {
+  return (3 + CI_ZEICHEN) * (isMono ? TERMINAL : DESKTOP).text
 }
 
 /**
@@ -1392,15 +1287,34 @@ export function bandStufe(
   )
 }
 
-/** How many characters of the name fit the first row of `zwei`, beside the block and the gauge. */
-export function nameBudget(columns: number, inhalt: BandInhalt, isMono = false): number {
+/** The cells the first row of `zwei` has for the name's characters, beside the block, the counts and the gauge. */
+function nameRaum(columns: number, inhalt: BandInhalt, isMono: boolean): number {
   const m = isMono ? TERMINAL : DESKTOP
   const gauge = inhalt.percent === null ? 0 : m.gapTight + kontextZellen(inhalt.percent, true)
 
   // The counts stand in the first row beside the name, a tight gap apart.
   const counts = 2 * m.gapTight + (4 + inhalt.prs + 7 + inhalt.issues) * m.text
 
-  return Math.max(NAME_MIN, Math.floor((columns - BLOCK_CELLS - m.name - gauge - counts) / m.name))
+  return columns - BLOCK_CELLS - m.name - gauge - counts
+}
+
+/**
+ * True where the first row of `zwei` has room for the CI beside `Issues:` with the name at its shortest;
+ * else the CI stands in the second row, after the session actions, so it is never cut off.
+ */
+export function ciObenInZwei(columns: number, inhalt: BandInhalt, isMono = false): boolean {
+  const m = isMono ? TERMINAL : DESKTOP
+  const name = Math.min(NAME_MIN, inhalt.name) * m.name
+
+  return nameRaum(columns, inhalt, isMono) - m.gapTight - ciZellen(isMono) >= name
+}
+
+/** How many characters of the name fit the first row of `zwei`, beside the block, the counts and the gauge. */
+export function nameBudget(columns: number, inhalt: BandInhalt, isMono = false): number {
+  const m = isMono ? TERMINAL : DESKTOP
+  const ci = ciObenInZwei(columns, inhalt, isMono) ? m.gapTight + ciZellen(isMono) : 0
+
+  return Math.max(NAME_MIN, Math.floor((nameRaum(columns, inhalt, isMono) - ci) / m.name))
 }
 
 /** The name cut to `max` characters with an ellipsis; as it is when it fits. */
@@ -1477,11 +1391,6 @@ export function superscript(count: number): string {
   const digits = [...String(Math.floor(count))].map(d => SUPERSCRIPT[Number(d)]).join('')
 
   return `⁺${digits}`
-}
-
-/** A count label (`3`, `999+`) as small raised characters (`³`, `⁹⁹⁹⁺`). */
-export function raised(label: string): string {
-  return [...label].map(c => (c === '+' ? '⁺' : /\d/.test(c) ? SUPERSCRIPT[Number(c)] : c)).join('')
 }
 
 /** The highest seen numbers from the store; anything that is not a number is left out. */
@@ -1796,7 +1705,7 @@ export type CiCommit = {
   jobs: CiJob[]
   /** Workflow runs that started but list no job yet. */
   wartendeLaeufe: number
-  /** True where the commit has a workflow run at all; without one the band shows no CI row. */
+  /** True where the commit has a workflow run at all; without one the band's CI reads `-`. */
   hasLaeufe: boolean
   /** True when every run of the commit is done. */
   isFertig: boolean
@@ -1804,7 +1713,7 @@ export type CiCommit = {
 
 /**
  * The query the band asks once per poll, for the pushed head (`$sha`). Only GitHub Actions' suites
- * (app 15368): other apps leave suites on a commit that stay queued forever and would hold the row at
+ * (app 15368): other apps leave suites on a commit that stay queued forever and would hold the CI at
  * "running". `LATEST` counts a re-run job once. It costs 3 points of the GraphQL budget.
  */
 export const CI_QUERY = `query($owner: String!, $name: String!, $sha: GitObjectID!) {
@@ -2074,7 +1983,7 @@ export function ciKurzName(name: string): string {
   return cut > 0 ? name.slice(0, cut) : name
 }
 
-/** What the band's CI row shows, worked out when the CI is read, since drawing only reads. */
+/** What the band's CI shows, worked out when the CI is read, since drawing only reads. */
 export type CiAnzeige = {
   gruen: number
   rot: number
@@ -2088,11 +1997,11 @@ export type CiAnzeige = {
   /** How long the slowest running job still needs; null where no baseline says. */
   restSek: number | null
   isFertig: boolean
-  /** Where the row leads: the pull request's checks, else the run. */
+  /** Where a press leads: the pull request's checks, else the run. */
   url: string | null
 }
 
-/** The row's data from the head's CI and the baselines; null where the head has no workflow run. */
+/** The band's data from the head's CI and the baselines; null where the head has no workflow run. */
 export function ciAnzeige(
   commit: CiCommit,
   vorlageOf: (job: CiJob) => CiVorlage | null,
@@ -2126,115 +2035,82 @@ export function ciAnzeige(
   }
 }
 
-/** The row's tone: red once a job failed, running while one runs or waits, else green. */
+/** The tone of the CI's reading; `leise` is dimmed. */
 export type CiTon = 'gruen' | 'rot' | 'laeuft' | 'leise'
 
-/** One part of the row: its key, its text (no break inside), its tone and what its hover says. */
-export type CiTeil = { key: string; text: string; ton: CiTon; hint: string | null }
-
-/** `voll` names the jobs; `kurz` keeps symbols and numbers. */
-export type CiForm = 'voll' | 'kurz'
-
-// A blank that does not break: a part of the row never splits over two lines.
+// A blank that does not break: the CI's reading never splits over two lines.
 const NBSP_CI = String.fromCharCode(0xa0)
-const nb = (...parts: string[]): string => parts.join(NBSP_CI)
 
 /** "~3 Min", or "<1 Min" for the last minute. */
 export function restText(sek: number): string {
-  return sek < 60 ? nb('<1', 'Min') : nb(`~${Math.ceil(sek / 60)}`, 'Min')
+  return sek < 60 ? '<1 Min' : `~${Math.ceil(sek / 60)} Min`
 }
 
-/** The tone of the whole row, which the word "CI" takes. */
-export function ciTon(a: CiAnzeige): CiTon {
-  return a.rot > 0 ? 'rot' : a.laeuft + a.wartet > 0 || !a.isFertig ? 'laeuft' : 'gruen'
+/**
+ * What stands after `CI:` in the band, always something: the one reading that matters most (red before
+ * running before waiting before green), and `-` where the pushed head has no run. At most `CI_ZEICHEN` - 1
+ * characters up to 9999 jobs; everything else is in the card (`ciHint`).
+ */
+export function ciStand(a: CiAnzeige | null): { text: string; ton: CiTon } {
+  const mit = (zeichen: string, wert: string): string => `${zeichen}${NBSP_CI}${wert}`
+  if (a === null) {
+    return { text: '-', ton: 'leise' }
+  }
+  if (a.rot > 0) {
+    return { text: mit('✕', String(a.rot)), ton: 'rot' }
+  }
+  if (a.laeuft > 0) {
+    const prozent = a.haupt?.prozent ?? null
+
+    return { text: mit('◔', prozent === null ? String(a.laeuft) : `${prozent}${NBSP_CI}%`), ton: 'laeuft' }
+  }
+  if (a.wartet > 0 || !a.isFertig) {
+    return { text: a.wartet > 0 ? mit('○', String(a.wartet)) : '○', ton: 'leise' }
+  }
+  if (a.abgebrochen > 0) {
+    return { text: mit('⊘', String(a.abgebrochen)), ton: 'leise' }
+  }
+
+  return a.gruen > 0 ? { text: mit('✓', String(a.gruen)), ton: 'gruen' } : { text: '-', ton: 'leise' }
 }
 
-const QUELLE: Record<'log' | 'zeit', string> = {
-  log: 'Fortschritt laut Log des letzten grünen Laufs',
-  zeit: 'geschätzt aus der Dauer des letzten grünen Laufs',
-}
-
-/** The row's parts after the word "CI", in order: green, red, running, waiting, cancelled. */
-export function ciTeile(a: CiAnzeige, form: CiForm): CiTeil[] {
-  const isVoll = form === 'voll'
-  const teile: CiTeil[] = []
+/** The CI in full as plain text, for `/projektfarbe` and the card: green, red, running, waiting, cancelled. */
+export function ciText(a: CiAnzeige): string {
+  const teile: string[] = []
   if (a.gruen > 0) {
     const isAllesGruen = a.isFertig && a.rot === 0 && a.laeuft + a.wartet === 0
-    teile.push({
-      key: 'ci-gruen',
-      text: isAllesGruen && isVoll ? nb('✓', String(a.gruen), 'grün') : nb('✓', String(a.gruen)),
-      ton: 'gruen',
-      hint: null,
-    })
+    teile.push(`✓ ${a.gruen}${isAllesGruen ? ' grün' : ''}`)
   }
   if (a.rot > 0) {
     const namen = a.rotNamen.map(ciKurzName)
-    const mehr = namen.length > 2 ? `,${NBSP_CI}+${namen.length - 2}` : ''
-    teile.push({
-      key: 'ci-rot',
-      text: isVoll ? nb('✕', String(a.rot), `${namen.slice(0, 2).join(`,${NBSP_CI}`)}${mehr}`) : nb('✕', String(a.rot)),
-      ton: 'rot',
-      hint: `Rot: ${a.rotNamen.join(', ')}`,
-    })
+    teile.push(`✕ ${a.rot} ${namen.slice(0, 2).join(', ')}${namen.length > 2 ? `, +${namen.length - 2}` : ''}`)
   }
   if (a.laeuft > 0 && a.haupt !== null) {
     const { haupt } = a
-    const stand = haupt.prozent === null ? 'läuft' : nb(String(haupt.prozent), '%')
-    const andere = a.laeuft > 1 ? [`+${a.laeuft - 1}`] : []
-    const rest = a.restSek === null || a.restSek === 0 ? [] : [isVoll ? nb('·', restText(a.restSek)) : restText(a.restSek)]
-    teile.push({
-      key: 'ci-laeuft',
-      text: isVoll
-        ? nb('◔', ciKurzName(haupt.name), stand, ...andere, ...rest)
-        : nb('◔', haupt.prozent === null ? String(a.laeuft) : stand, ...rest),
-      ton: 'laeuft',
-      hint: `${haupt.name}: ${haupt.quelle === null ? 'noch kein grüner Lauf zum Vergleich' : QUELLE[haupt.quelle]}`,
-    })
+    // A percent from the job's run time is an estimate and says so; pytest's own comes from the log.
+    const stand =
+      haupt.prozent === null ? 'läuft' : `${haupt.prozent} %${haupt.quelle === 'zeit' ? ' (geschätzt)' : ''}`
+    const andere = a.laeuft > 1 ? ` +${a.laeuft - 1}` : ''
+    const rest = a.restSek === null || a.restSek === 0 ? '' : ` · ${restText(a.restSek)}`
+    teile.push(`◔ ${ciKurzName(haupt.name)} ${stand}${andere}${rest}`)
   }
   if (a.wartet > 0) {
-    teile.push({
-      key: 'ci-wartet',
-      text: isVoll ? nb('○', String(a.wartet), 'wartet') : nb('○', String(a.wartet)),
-      ton: 'leise',
-      hint: null,
-    })
+    teile.push(`○ ${a.wartet} wartet`)
   }
   if (a.abgebrochen > 0) {
-    teile.push({
-      key: 'ci-abgebrochen',
-      text: isVoll ? nb('⊘', String(a.abgebrochen), 'abgebrochen') : nb('⊘', String(a.abgebrochen)),
-      ton: 'leise',
-      hint: null,
-    })
+    teile.push(`⊘ ${a.abgebrochen} abgebrochen`)
   }
   if (teile.length === 0) {
     // Runs that list no job yet, or only skipped ones.
-    teile.push({ key: 'ci-wartet', text: a.isFertig ? 'nichts gelaufen' : nb('○', 'startet'), ton: 'leise', hint: null })
+    teile.push(a.isFertig ? 'nichts gelaufen' : '○ startet')
   }
 
-  return teile
+  return `CI: ${teile.join(' · ')}`
 }
 
-/** The cells the row takes: the word "CI" and its parts, `columnGap` 2 apart. */
-export function ciBreite(teile: readonly CiTeil[], isMono = false): number {
-  const m = isMono ? TERMINAL : DESKTOP
-  const zeichen = teile.reduce((sum, teil) => sum + [...teil.text].length, 2)
-
-  return zeichen * m.text + teile.length * m.gap
-}
-
-/** The fuller form where it fits the band's width, else the short one. */
-export function ciForm(columns: number, a: CiAnzeige, isMono = false): CiForm {
-  const m = isMono ? TERMINAL : DESKTOP
-
-  return ciBreite(ciTeile(a, 'voll'), isMono) <= columns + m.slack ? 'voll' : 'kurz'
-}
-
-/** The row as plain text, for `/projektfarbe`. */
-export function ciText(a: CiAnzeige): string {
-  return `CI: ${ciTeile(a, 'voll')
-    .map(teil => teil.text.split(NBSP_CI).join(' '))
-    .join(' · ')}`
+/** What the card over the band's CI says. */
+export function ciHint(a: CiAnzeige | null): string {
+  return a === null ? 'CI: kein Lauf für den gepushten Stand' : ciText(a)
 }
 
 export type StatusArt =

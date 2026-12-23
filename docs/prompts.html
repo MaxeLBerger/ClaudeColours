@@ -132,60 +132,6 @@ Wenn einer der Schritte nicht geht (Tests rot, nichts zu committen, kein Remote,
   <p class="note">Das Review macht ein Subagent, der euer Gespräch nicht kennt. Gemergt wird nicht, auf den Basis-Branch wird nicht gepusht, nie mit force. Geht ein Schritt nicht, hält die Session an.</p>
 </article>
 
-<article class="card" id="handoff">
-  <header class="head">
-    <svg class="icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(-9 14.5 12)"><rect x="7.5" y="6.5" width="14.5" height="11" rx="2"/><path d="m8 8.5 6.8 5.2L21.5 8.5"/></g><path d="M2 9.5h3M1 12.5h4M2.5 15.5h2.5"/></svg>
-    <div class="titles">
-      <h2>Handoff</h2>
-      <p class="does">Schreibt eine Übergabe für eine frische Session.</p>
-    </div>
-    <button class="copy" type="button" data-target="p-handoff" id="copy-handoff">Kopieren</button>
-  </header>
-  <pre class="prompt" id="p-handoff">Schreib mir eine Übergabe für eine frische Session, die an „<span class="slot">{Projekt}</span>“ da weitermacht, wo wir gerade stehen.
-
-Sie soll enthalten, was die neue Session braucht und nicht aus dem Repository erfährt: das Ziel, was schon erledigt und entschieden ist (mit dem Grund), was offen ist und womit es weitergeht, wo es hakt oder riskant ist, und welche Dateien, Branches oder PRs betroffen sind. Was sie selbst lesen kann (Code, git log, CLAUDE.md), lass weg und nenne nur, wo sie nachsehen soll. Keine Gesprächsgeschichte, keine Füllsätze.
-
-Schreib sie so, dass ich sie unverändert als erste Nachricht in eine neue Session einfügen kann. Ändere nichts und starte nichts.</pre>
-  <p class="note">Der Text ist zum Einfügen als erste Nachricht gedacht. Die Session ändert und startet nichts.</p>
-</article>
-
-<article class="card" id="merge">
-  <header class="head">
-    <svg class="icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="4.5" r="2"/><circle cx="5" cy="16.5" r="2"/><circle cx="14" cy="10.5" r="2"/><path d="M5 6.5v8"/><path d="M5 6.5v.5a3.5 3.5 0 0 0 3.5 3.5h3.5"/><path class="ok" d="m12.5 17.5 3.2 3.2 6-6.7"/></svg>
-    <div class="titles">
-      <h2>Merge</h2>
-      <p class="does">Mergt die offenen PRs in sinnvoller Reihenfolge und löst passende Issues mit.</p>
-    </div>
-    <button class="copy" type="button" data-target="p-merge" id="copy-merge">Kopieren</button>
-  </header>
-  <pre class="prompt" id="p-merge">Bring die offenen PRs in „<span class="slot">{Projekt}</span>“ sinnvoll in den Hauptzweig und löse passende Issues gleich mit.
-
-1. PRs: Sieh dir alle offenen PRs an (gh pr list) und lege eine sinnvolle Reihenfolge fest: erst die unabhängigen, dann die, die darauf aufbauen oder dieselben Dateien ändern. Merge jeden PR, dessen Checks grün sind und der keine offenen Befunde hat. Bei einem Konflikt: löse ihn, wenn er eindeutig ist, und lass die Checks neu laufen. Prüfe nach jedem Merge den nächsten gegen den neuen Stand.
-2. Issues: Suche danach die offenen Issues, die klar und klein genug sind oder die der neue Stand schon löst (gh issue list). Löse jedes in einem eigenen Branch mit eigenem PR („Closes #n“), lass die Tests laufen und merge ihn, wenn die Checks grün sind. Was der Stand ohnehin schon erledigt, schließt du mit einem Hinweis.
-
-Grenzen: kein Force-Push, nichts an der Historie des Hauptzweigs ändern, keine Entwürfe mergen. Was rot ist, eine Entscheidung von mir braucht oder unklar bleibt, lässt du liegen und nennst es mir mit dem Grund. Am Ende gibst du mir eine kurze Liste: was gemerged ist, was gelöst wurde und was offen blieb.</pre>
-  <p class="note">Nur bei grünen Checks. Kein Force-Push, keine Entwürfe; was rot ist oder eine Entscheidung braucht, bleibt liegen.</p>
-</article>
-<article class="card" id="pruefen">
-  <header class="head">
-    <svg class="icon" viewBox="0 0 37.9 24" width="44" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.125 12h10a5 5 0 1 0-1.46 3.54"/><path d="M15.275 9.6a3.6 3.6 0 1 1 6.72 1.8C21.2 14 17.8 15.8 15.275 18h7.2" class="ok"/><path d="M25.725 12h10a5 5 0 1 0-1.46 3.54"/></svg>
-    <div class="titles">
-      <h2>Prüfen (e2e)</h2>
-      <p class="does">Prüft in vier Schritten: Qualität, Tests für den Diff, der echte Ablauf mit Playwright und die Logs des Stacks.</p>
-    </div>
-    <button class="copy" type="button" data-target="p-pruefen" id="copy-pruefen">Kopieren</button>
-  </header>
-  <pre class="prompt" id="p-pruefen">Prüf „<span class="slot">{Projekt}</span>“ gründlich, bevor ich es weitergebe: erst die statische Prüfung, dann die Tests, dann der echte Ablauf im Browser.
-
-1. Qualität: Lass Lint, Typprüfung und Formatierung des Projekts über die geänderten Dateien laufen (siehe CLAUDE.md oder README) und behebe, was sie finden. Keine Regeln abschwächen, nichts mit Ausnahmen stummschalten.
-2. Tests: Sieh dir an, was seit dem Abzweig vom Basis-Branch geändert ist, und schreib Tests für die Pfade, die noch keiner abdeckt: Tests, die ohne die Änderung rot wären. Lass danach die ganze Suite laufen. Produktivcode änderst du dafür nicht; findest du darin einen Fehler, nenne ihn mir.
-3. E2E: Starte die App wirklich und geh den geänderten Ablauf mit Playwright durch. Nutze die Skills und Skripte des Projekts, falls es welche gibt (siehe CLAUDE.md und .claude/skills); fehlt Playwright, richte es minimal ein und sag mir, was du installiert hast. Mach Screenshots der wichtigen Stellen. Wo es schon Snapshots gibt, melde Abweichungen, statt sie ungefragt zu aktualisieren. Lohnt sich der Durchlauf als bleibender Test, leg ihn als Spec an.
-4. Stack: Läuft ein Docker-Stack dieses Projekts, sieh danach in Container-Status und Logs nach Fehlern. Das ist nur lesen.
-
-Grenzen: nichts pushen, nichts mergen, keine Tests löschen oder abschwächen. Lässt sich die App nicht starten oder braucht ein Schritt meine Entscheidung, halte an und sag mir, woran es liegt, statt es zu umgehen. Am Ende eine kurze Liste: was geprüft ist, was du geändert hast, was rot blieb und was du nicht prüfen konntest.</pre>
-  <p class="note">Playwright darf eingerichtet werden. Kein Push, kein Merge, keine gelöschten oder abgeschwächten Tests; Snapshots werden gemeldet, nicht erneuert.</p>
-</article>
-
 <article class="card" id="stack">
   <header class="head">
     <svg class="icon" viewBox="0 0 1350 780" width="49" height="28" fill="none" aria-hidden="true"><rect x="297" y="227" width="104" height="94" rx="8" fill="#2496ED"/><rect x="419" y="227" width="104" height="94" rx="8" fill="#2496ED"/><rect x="543" y="227" width="104" height="94" rx="8" fill="#2496ED"/><rect x="665" y="227" width="104" height="94" rx="8" fill="#2496ED"/><rect x="789" y="227" width="104" height="94" rx="8" fill="#2496ED"/><rect x="419" y="113" width="104" height="94" rx="8" fill="#2496ED"/><rect x="543" y="113" width="104" height="94" rx="8" fill="#2496ED"/><rect x="665" y="113" width="104" height="94" rx="8" fill="#2496ED"/><rect x="665" y="0" width="104" height="94" rx="8" fill="#2496ED"/><path fill="#2496ED" d="M243 340H903C925 340 955 335 978 323C955 290 950 250 960 212C968 182 980 160 996 138L1018 151C1052 170 1076 207 1082 254C1122 248 1175 250 1209 272L1216 278L1211 292C1200 325 1160 377 1060 378C1000 540 920 640 780 690C690 715 620 719 562 719C470 719 390 705 340 680C255 640 212 520 212 372C212 355 226 340 243 340Z"/><g transform="translate(1000 420) scale(14.17)" stroke="#2ea35e" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4.5M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4.5"/></g></svg>

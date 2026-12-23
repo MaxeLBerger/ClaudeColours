@@ -97,7 +97,7 @@ export type ProjektfarbenCi = {
   /** How long the slowest running job still needs, in seconds; null where no baseline says. */
   restSek: number | null
   isFertig: boolean
-  /** Where the row leads: the pull request's checks, else the run. */
+  /** Where a press leads: the pull request's checks, else the run. */
   url: string | null
 }
 

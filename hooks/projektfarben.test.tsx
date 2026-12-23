@@ -16,11 +16,12 @@ import {
   ciAnzeige,
   ciArt,
   ciCommitOf,
-  ciForm,
   ciKurve,
-  ciTeile,
+  ciHint,
+  ciObenInZwei,
+  ciStand,
   ciText,
-  ciTon,
+  ciZellen,
   jobFortschritt,
   kurveBei,
   contextLevel,
@@ -87,13 +88,9 @@ import {
   ICON_GAP,
   ICON_SVG_OK,
   ICON_SVG_SIZE,
-  handoffPrompt,
   meinungPrompt,
-  mergePrompt,
   PROMPT_INFO,
   promptsMarkdown,
-  pruefenPrompt,
-  raised,
   REPAIR_MENU_SVG,
   repairBreite,
   repairRepoPrompt,
@@ -107,7 +104,7 @@ import {
 /**
  * Every test answers the dev servers' reading of the listening ports with "nothing listens": the real call
  * takes seconds and would read this machine's ports; a test of the dev servers puts them in `listening`. A test's own `process.run` stub is asked for every
- * other call; a test without one gets this answer alone, registered when it first reaches for the engine
+ * other call; a test without one gets this answer and a failure for any other call, registered when it first reaches for the engine
  * (an event can be hooked only once, and a test registers its stubs before it drives the engine).
  */
 let listening: { port: number; pid: number; name: string; cmd: string }[] = []
@@ -139,8 +136,8 @@ const test: typeof engineTest = (name, body) =>
           hasProcess = true
           ;(on as unknown as (event: string, hook: unknown) => unknown)(
             'process.run',
-            (_: unknown, e: { argv: readonly string[] }, next: (e: unknown) => unknown) =>
-              readsPorts(e.argv) ? ports() : next(e),
+            // Never the real `git` or `gh`: they read this repository's own CI into the band.
+            (_: unknown, e: { argv: readonly string[] }) => (readsPorts(e.argv) ? ports() : ghFails('nicht hier')),
           )
         }
 
@@ -179,12 +176,10 @@ const RUN = {
 const NBSP = String.fromCharCode(0xa0)
 // The Button of blanks over an icon drawn as Svg: one `ICON_BOX` of cells.
 const BLANK = NBSP.repeat(3)
-// The merge field is a cell wider: its icon carries the number of open pull requests.
-const BLANK_MERGE = NBSP.repeat(4)
 // The keys of the band's actions, in the order the band draws them (the stack only beside a compose file).
-const ACTION_KEYS = ['meinung', 'fable', 'review', 'handoff', 'stack', 'pruefen', 'merge', 'repair', 'uebersicht', 'einstellungen']
-// The seven fields drawBand reads, in its own order: overview, settings, opinion, review, handoff, check, merge.
-const ICON_FIELDS = [BLANK, BLANK, BLANK, BLANK, BLANK, BLANK, BLANK, BLANK_MERGE]
+const ACTION_KEYS = ['meinung', 'fable', 'review', 'stack', 'repair', 'uebersicht', 'einstellungen']
+// The five fields drawBand reads, in its own order: overview, settings, opinion, Fable, review.
+const ICON_FIELDS = [BLANK, BLANK, BLANK, BLANK, BLANK]
 
 const TURN = { answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' } as const
 
@@ -297,12 +292,12 @@ const ZIEL = { name: 18, prs: 2, issues: 2, percent: 1 } as const
 
 test('the band picks the roomiest layout that fits its cells, and none is roomier when there is less room', async () => {
   expect(bandStufe(140, ZIEL)).toBe('icons')
-  expect(bandStufe(90, ZIEL)).toBe('icons')
-  expect(bandStufe(89, ZIEL)).toBe('dicht')
-  expect(bandStufe(86, ZIEL)).toBe('dicht')
-  expect(bandStufe(85, ZIEL)).toBe('minimal')
-  expect(bandStufe(82, ZIEL)).toBe('minimal')
-  expect(bandStufe(81, ZIEL)).toBe('zwei')
+  expect(bandStufe(86, ZIEL)).toBe('icons')
+  expect(bandStufe(85, ZIEL)).toBe('dicht')
+  expect(bandStufe(81, ZIEL)).toBe('dicht')
+  expect(bandStufe(80, ZIEL)).toBe('minimal')
+  expect(bandStufe(77, ZIEL)).toBe('minimal')
+  expect(bandStufe(76, ZIEL)).toBe('zwei')
   expect(bandStufe(50, ZIEL)).toBe('zwei')
 
   const order = ['zwei', 'minimal', 'dicht', 'icons']
@@ -311,8 +306,8 @@ test('the band picks the roomiest layout that fits its cells, and none is roomie
 
   // A longer name or more digits need more room; a missing gauge needs less.
   expect(bandStufe(95, ZIEL)).toBe('icons')
-  expect(bandStufe(95, { ...ZIEL, name: 28 })).not.toBe('icons')
-  expect(bandStufe(95, { ...ZIEL, prs: 6, issues: 6 })).not.toBe('icons')
+  expect(bandStufe(94, { ...ZIEL, name: 28 })).not.toBe('icons')
+  expect(bandStufe(91, { ...ZIEL, prs: 6, issues: 6 })).not.toBe('icons')
   expect(bandBreite('icons', { ...ZIEL, percent: null })).toBeLessThan(bandBreite('icons', ZIEL))
   expect(bandBreite('zwei', ZIEL)).toBe(Number.POSITIVE_INFINITY)
   // Each layout takes less room than the one before it.
@@ -322,12 +317,12 @@ test('the band picks the roomiest layout that fits its cells, and none is roomie
 
 test('the layouts switch where the metrics of the desktop screenshots put them', async () => {
   // ClaudeColours (13 characters, counts 0). The screenshots measured the metrics with three written-out
-  // actions; the actions are seven icon fields now (the merge field a cell wider; one more beside a compose
-  // file, see `hasStack`), and the gauge is a field of its own beside the overview and settings: the icons
-  // with the ring and its percentage from 76 cells, closer together from 72, only the ring from 68. The
+  // actions; the actions are four icon fields now (one more beside a compose file, see `hasStack`), the CI stands after
+  // the counts, and the gauge is a field of its own beside the overview and settings: the icons with the ring
+  // and its percentage from 82 cells, closer together from 77, only the ring from 73. The
   // margin stays one cell: a row a little too tight broke the gauge in two.
   const claude = { name: 13, prs: 2, issues: 2, percent: 1 }
-  expect([120, 85, 81, 77, 60, 34].map(columns => bandStufe(columns, claude))).toEqual([
+  expect([120, 82, 77, 73, 60, 34].map(columns => bandStufe(columns, claude))).toEqual([
     'icons',
     'icons',
     'dicht',
@@ -336,7 +331,7 @@ test('the layouts switch where the metrics of the desktop screenshots put them',
     'zwei',
   ])
   // The edges: one cell less and the roomier layout does not fit.
-  expect([85, 84, 81, 80, 77, 76].map(columns => bandStufe(columns, claude))).toEqual([
+  expect([82, 81, 77, 76, 73, 72].map(columns => bandStufe(columns, claude))).toEqual([
     'icons',
     'dicht',
     'dicht',
@@ -348,19 +343,19 @@ test('the layouts switch where the metrics of the desktop screenshots put them',
 
 test('the band stays in its layout until the room for a roomier one is clear', async () => {
   const claude = { name: 13, prs: 2, issues: 2, percent: 1 }
-  // At 72 cells the closer row fits ...
-  expect(bandStufe(81, claude)).toBe('dicht')
+  // At 77 cells the closer row fits ...
+  expect(bandStufe(77, claude)).toBe('dicht')
   // ... but a band that was in a tighter layout stays there until it has a cell to spare, and so on up.
-  expect(bandStufe(81, claude, 'minimal')).toBe('minimal')
-  expect(bandStufe(82, claude, 'minimal')).toBe('dicht')
-  expect(bandStufe(77, claude)).toBe('minimal')
-  expect(bandStufe(77, claude, 'zwei')).toBe('zwei')
-  expect(bandStufe(78, claude, 'zwei')).toBe('minimal')
-  expect(bandStufe(85, claude)).toBe('icons')
-  expect(bandStufe(85, claude, 'dicht')).toBe('dicht')
-  expect(bandStufe(86, claude, 'dicht')).toBe('icons')
+  expect(bandStufe(77, claude, 'minimal')).toBe('minimal')
+  expect(bandStufe(78, claude, 'minimal')).toBe('dicht')
+  expect(bandStufe(73, claude)).toBe('minimal')
+  expect(bandStufe(73, claude, 'zwei')).toBe('zwei')
+  expect(bandStufe(74, claude, 'zwei')).toBe('minimal')
+  expect(bandStufe(82, claude)).toBe('icons')
+  expect(bandStufe(82, claude, 'dicht')).toBe('dicht')
+  expect(bandStufe(83, claude, 'dicht')).toBe('icons')
   // Getting less room is never held back: the old layout would not fit.
-  expect(bandStufe(78, claude, 'icons')).toBe('minimal')
+  expect(bandStufe(74, claude, 'icons')).toBe('minimal')
   expect(bandStufe(30, claude, 'icons')).toBe('zwei')
 })
 
@@ -773,7 +768,7 @@ test('the spinner carries the project mark; hiding the band takes it away', asyn
 })
 
 /**
- * The band's background readings: the CI row's (the pushed head, `git rev-parse @{u}`, and `gh api`) and the
+ * The band's background readings: the CI's (the pushed head, `git rev-parse @{u}`, and `gh api`) and the
  * dev servers' (the listening ports, from PowerShell or lsof). Tests of other calls leave them out.
  */
 const isDevCall = (argv: readonly string[]): boolean =>
@@ -1546,22 +1541,27 @@ async function startBand($: Tested, on: Parameters<typeof mock.store>[0], cwd: s
   await clock.settle()
 }
 
+/**
+ * The band's own rows, one or two. Not simply the first Box: the runtime may draw a Box of its own around
+ * the hook's tree (Claude Code 2.1.337 does, as soon as another `ui.render` hook is there).
+ */
+async function bandRows(ui: Awaited<ReturnType<Tested['ui']['mount']>>) {
+  return (await ui.findAll({ type: 'Box' })).filter(box => box.props.justifyContent === 'space-between')
+}
+
 /** What the band shows at `bodyColumns` cells: its rows' layout, the action labels and the gauge's figure. */
 async function drawBand($: Tested, bodyColumns: number, surface: 'desktop' | 'terminal' = 'desktop') {
   const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface })
   const texts = await ui.findAll({ type: 'Text' })
   const gauge = (await ui.find({ key: 'kontext' }))?.text
   const shown = {
-    isStacked: (await ui.find({ type: 'Box' }))?.props.flexDirection === 'column',
+    isStacked: (await bandRows(ui)).length === 2,
     actions: [
       (await ui.find({ key: 'uebersicht' }))?.text,
       (await ui.find({ key: 'einstellungen' }))?.text,
       (await ui.find({ key: 'meinung' }))?.text,
       (await ui.find({ key: 'fable' }))?.text,
       (await ui.find({ key: 'review' }))?.text,
-      (await ui.find({ key: 'handoff' }))?.text,
-      (await ui.find({ key: 'pruefen' }))?.text,
-      (await ui.find({ key: 'merge' }))?.text,
     ],
     // The gauge's percentage: beside the ring on the desktop, in the button's text on the terminal.
     hasPercent: texts.some(text => text.text.includes(`8${NBSP}%`)) || (gauge?.includes(`8${NBSP}%`) ?? false),
@@ -1581,11 +1581,11 @@ test('the band lays itself out by its cells: icons, closer together, only the ri
   expect(wide).toMatchObject({ isStacked: false, actions: ICON_FIELDS, hasPercent: true })
 
   // The items closer together, the same gauge.
-  const dense = await drawBand($, 74)
+  const dense = await drawBand($, 70)
   expect(dense).toMatchObject({ isStacked: false, actions: ICON_FIELDS, hasPercent: true })
 
   // Only the ring is left, in the same row.
-  const minimal = await drawBand($, 70)
+  const minimal = await drawBand($, 66)
   expect(minimal).toMatchObject({ isStacked: false, actions: ICON_FIELDS, hasPercent: false })
 
   // Two rows: the gauge stays above, with the name.
@@ -1593,17 +1593,18 @@ test('the band lays itself out by its cells: icons, closer together, only the ri
   expect(narrow).toMatchObject({ isStacked: true, actions: ICON_FIELDS, hasPercent: true, name: ' Beta' })
 
   expect((await $.command.run({ ...RUN, args: 'breite' })).text).toBe(
-    'Das Band hat 30 Zellen und ist im Layout „zwei“ gezeichnet (Name: 4 Zeichen). In einer Zeile braucht es: icons 77, dicht 73, minimal 69 Zellen. Keine CI-Zeile.',
+    'Das Band hat 30 Zellen und ist im Layout „zwei“ gezeichnet (Name: 4 Zeichen). In einer Zeile braucht es: icons 74, dicht 69, minimal 65 Zellen.',
   )
 })
 
 test('the one-row layouts never wrap, so a stale tree in a narrower window does not jump to two rows', async ($, on) => {
   await startBand($, on, `${BETA}\\.claude\\worktrees\\a`)
 
-  for (const bodyColumns of [100, 84, 70]) {
+  for (const bodyColumns of [100, 74, 66]) {
     const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface: 'desktop' })
-    const root = await ui.find({ type: 'Box' })
+    const [root, ...further] = await bandRows(ui)
     await ui.unmount()
+    expect(further).toEqual([])
     expect(root?.props).toMatchObject({ flexWrap: 'nowrap', overflow: 'hidden' })
   }
 })
@@ -1626,13 +1627,13 @@ test('the two-row layout also never wraps a row into a third or fourth line', as
 test('the one-row band spreads to its ends: the actions flush right, and the percent sign never breaks away', async ($, on) => {
   await startBand($, on, `${BETA}${String.fromCharCode(92).repeat(2)}.claude${String.fromCharCode(92).repeat(2)}worktrees${String.fromCharCode(92).repeat(2)}a`)
 
-  for (const bodyColumns of [100, 74]) {
+  for (const bodyColumns of [100, 70]) {
     const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface: 'desktop' })
-    const root = await ui.find({ type: 'Box' })
+    const [root, ...further] = await bandRows(ui)
     const texts = await ui.findAll({ type: 'Text' })
     await ui.unmount()
     // Two parts at the ends of the row: project, session actions and counts, then the gauge with the overview and settings.
-    expect(root?.props.justifyContent).toBe('space-between')
+    expect(further).toEqual([])
     expect(root?.children).toHaveLength(2)
     // A gauge's percentage keeps its sign: a no-break blank, so the row cannot split "8" and "%".
     expect(texts.some(text => text.text === `${NBSP}8${NBSP}%`)).toBe(true)
@@ -1642,10 +1643,10 @@ test('the one-row band spreads to its ends: the actions flush right, and the per
 test('the band keeps its layout over a narrow stretch while the window is dragged wider', async ($, on) => {
   await startBand($, on, `${BETA}\\.claude\\worktrees\\a`)
 
-  // Beta's smallest one-row layout needs about 69 cells: it fits at 69, but the band came from two rows.
+  // Beta's smallest one-row layout needs about 65 cells: it fits at 65, but the band came from two rows.
   expect((await drawBand($, 30)).isStacked).toBe(true)
-  expect((await drawBand($, 69)).isStacked).toBe(true)
-  expect((await drawBand($, 70)).isStacked).toBe(false)
+  expect((await drawBand($, 65)).isStacked).toBe(true)
+  expect((await drawBand($, 66)).isStacked).toBe(false)
   // Narrowing again is not held back.
   expect((await drawBand($, 30)).isStacked).toBe(true)
 })
@@ -1709,14 +1710,14 @@ test('the icons press what they say, in every layout', async ($, on) => {
   await ui.unmount()
 })
 
-test('the actions stand in this order: the session actions with merge last of them, the overview and settings at the right edge', async ($, on) => {
+test('the actions stand in this order: the session actions with the repair last of them, the overview and settings at the right edge', async ($, on) => {
   await startBand($, on, `${BETA}\\.claude\\worktrees\\a`)
 
   for (const bodyColumns of [100, 70]) {
     const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface: 'desktop' })
     const keys = (await ui.findAll({ type: 'Button' })).map(button => String(button.key))
     await ui.unmount()
-    expect(keys.filter(key => ACTION_KEYS.includes(key))).toEqual(['fable', 'meinung', 'review', 'handoff', 'pruefen', 'merge', 'repair', 'uebersicht', 'einstellungen'])
+    expect(keys.filter(key => ACTION_KEYS.includes(key))).toEqual(['fable', 'meinung', 'review', 'repair', 'uebersicht', 'einstellungen'])
   }
 })
 
@@ -1726,7 +1727,7 @@ test('the session actions stand before the counts, the gauge, the overview and s
   const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 100 }, surface: 'desktop' })
   const keys = (await ui.findAll({ type: 'Button' })).map(button => String(button.key))
   await ui.unmount()
-  expect(keys).toEqual(['fable', 'meinung', 'review', 'handoff', 'pruefen', 'merge', 'repair', 'prs', 'issues', 'kontext', 'uebersicht', 'einstellungen'])
+  expect(keys).toEqual(['fable', 'meinung', 'review', 'repair', 'prs', 'issues', 'kontext', 'uebersicht', 'einstellungen'])
 })
 
 test('each icon has a hover card saying what it does', async ($, on) => {
@@ -1740,34 +1741,34 @@ test('each icon has a hover card saying what it does', async ($, on) => {
     return boxes.filter(box => box.props.position === 'absolute' && box.props.display === 'none')
   }
 
-  for (const bodyColumns of [100, 74, 56, 48, 42, 30]) {
+  for (const bodyColumns of [100, 70, 56, 48, 42, 30]) {
     const cards = await cardsAt(bodyColumns)
+    const ci = 'CI: kein Lauf für den gepushten Stand'
     const kontext = 'Kontext klicken zum Komprimieren (wie /compact)'
     const sessions = [
       'Fable fragen, wenn es wichtig ist',
       'Opus-Meinung im Chat anfordern',
       'Review, Commit und Pull Request anfordern',
-      'Übergabe für eine frische Session schreiben lassen',
-      'Prüfen: Qualität, Tests und e2e mit Playwright',
-      'Offene PRs mergen und passende Issues lösen',
       'Reparieren: UI, Repo, Upgrade',
     ]
     // In the two-row band the gauge stands in the first row, before the session actions of the second.
     const isStacked = bodyColumns < 60
     expect(cards.map(card => card.text)).toEqual([
+      ...(isStacked && bodyColumns >= 42 ? [ci] : []),
       ...(isStacked ? [kontext] : []),
       ...sessions,
+      // The CI's card stands with the counts, or after the actions where the first row is full.
+      ...(isStacked && bodyColumns >= 42 ? [] : [ci]),
       ...(isStacked ? [] : [kontext]),
       'Übersicht',
       'Einstellungen: Farbe, Modus, Band ausblenden',
     ])
     // Hidden until the pointer is on the icon's field (its `hover` reveals it), and out of the flow, so
     // showing it moves nothing. The session actions open it to the right of the icon's field, the gauge, the
-    // overview and the settings to the left, so none reaches past the band's edge; the merge field is a cell
-    // wider, and the gauge's field takes its figure's room too.
+    // overview and the settings to the left, so none reaches past the band's edge; the gauge's field takes its figure's room too.
     for (const card of cards) {
-      const width = card.text.includes('mergen') ? 4 : card.text === kontext ? kontextZellen(1, true) : 3
-      const isRight = card.text === kontext || card.text === 'Übersicht' || card.text.startsWith('Einstellungen')
+      const width = card.text === kontext ? kontextZellen(1, true) : card.text === ci ? Math.ceil(ciZellen()) : 3
+      const isRight = card.text === ci || card.text === kontext || card.text === 'Übersicht' || card.text.startsWith('Einstellungen')
       expect(card.props).toMatchObject({ display: 'none', position: 'absolute', top: 0, ...(isRight ? { right: width } : { left: width }) })
     }
   }
@@ -1776,7 +1777,7 @@ test('each icon has a hover card saying what it does', async ($, on) => {
 test('on the terminal a character is a whole cell: the layouts switch by its own metrics', async () => {
   const claude = { name: 13, prs: 2, issues: 2, percent: 1 }
   expect(bandBreite('icons', claude, true)).not.toBe(bandBreite('icons', claude))
-  expect([82, 81, 78, 77, 74, 73].map(columns => bandStufe(columns, claude, null, true))).toEqual([
+  expect([81, 80, 76, 75, 72, 71].map(columns => bandStufe(columns, claude, null, true))).toEqual([
     'icons',
     'dicht',
     'dicht',
@@ -1784,22 +1785,22 @@ test('on the terminal a character is a whole cell: the layouts switch by its own
     'minimal',
     'zwei',
   ])
-  // 75 columns fit the roomy layout on the terminal (gaps are what `columnGap` says) but not on the desktop.
-  expect(bandStufe(83, claude)).toBe('dicht')
-  expect(bandStufe(83, claude, null, true)).toBe('icons')
+  // 81 columns fit the roomy layout on the terminal (gaps are what `columnGap` says) but not on the desktop.
+  expect(bandStufe(81, claude)).toBe('dicht')
+  expect(bandStufe(81, claude, null, true)).toBe('icons')
   expect(nameBudget(40, claude, true)).toBeGreaterThan(0)
 })
 
 test('the band on the terminal switches layouts by whole cells, and keeps its text glyphs', async ($, on) => {
   await startBand($, on, `${BETA}\\.claude\\worktrees\\a`)
 
-  // Beta needs 69 columns for the percentage beside the glyph on the terminal; at 68 only the glyph is left.
+  // Beta needs 67 columns for the percentage beside the glyph on the terminal; at 66 only the glyph is left.
   // The terminal has no Svg: its icons stay text glyphs, and the gauge is one button of glyph and figure.
-  const roomy = await drawBand($, 69, 'terminal')
+  const roomy = await drawBand($, 67, 'terminal')
   expect(roomy.hasPercent).toBe(true)
   expect(roomy.gauge).toBe(`◔${NBSP}8${NBSP}%`)
-  expect(roomy.actions).toEqual(['☰', '⚙', '✦', '✧', '↑', '✉', '✓', '⇉'])
-  const tight = await drawBand($, 68, 'terminal')
+  expect(roomy.actions).toEqual(['☰', '⚙', '✦', '✧', '↑'])
+  const tight = await drawBand($, 66, 'terminal')
   expect(tight.hasPercent).toBe(false)
   expect(tight.gauge).toBe('◔')
 })
@@ -1818,9 +1819,9 @@ test('a surface that does not say how wide the band is gets the roomy one-row ba
     props: { ...BAND.props, bodyColumns: undefined as unknown as number },
     surface: 'desktop',
   })
-  const root = await ui.find({ type: 'Box' })
+  const rows = await bandRows(ui)
   await ui.unmount()
-  expect(root?.props.flexDirection).toBeUndefined()
+  expect(rows).toHaveLength(1)
 })
 
 test('a subagent view neither sets nor reads the layout the band was drawn in last', async ($, on) => {
@@ -2916,8 +2917,8 @@ test('the action icons are vector line icons of one family in one gray that read
     expect(icon.source).not.toMatch(/<script|on\w+=|currentColor/)
     expect(icon.source.length).toBeLessThan(131072)
     expect(icon.alt).not.toBe('')
-    // The logo and the written-out e2e have a size of their own; the line icons stand on the 24 grid.
-    if (key !== 'stack' && key !== 'pruefen') {
+    // The logo has a size of its own; the line icons stand on the 24 grid.
+    if (key !== 'stack') {
       expect(icon.source).toContain('viewBox="0 0 24 24"')
     }
     if (key !== 'stack' && key !== 'fable') {
@@ -2956,15 +2957,6 @@ test('the Docker logo is the original in its blue with a green rebuild arrow, dr
   expect(stack.height).toBeLessThan(ICON_SVG_SIZE)
 })
 
-test('the e2e icon is wider than the square but fits its field, in its own proportions', async () => {
-  const { pruefen } = ICON_SVG
-  expect(pruefen.source).toContain('viewBox="0 0 37.9 24"')
-  expect(Math.abs(pruefen.width / pruefen.height - 37.9 / 24)).toBeLessThan(0.02)
-  // A field is `ICON_BOX` cells of about 7.75 px on the desktop; the icon stays inside it.
-  expect(pruefen.width).toBeLessThanOrEqual(ICON_BOX * 7.75)
-  expect(pruefen.height).toBeLessThanOrEqual(ICON_SVG_SIZE)
-})
-
 test('every icon, present and future, fits its field: a viewBox, and a drawing no wider than the field', async () => {
   // The band draws each icon as wide as its field and as tall as its `height` (or `ICON_SVG_SIZE`), so the
   // viewBox centers the glyph under the Button's hover patch. A new icon only has to satisfy this.
@@ -2995,39 +2987,39 @@ test('on the desktop every action is drawn as Svg, centered in the row, with a B
     const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface })
     const svgs = await ui.findAll({ type: 'Svg' })
     const keys = (await ui.findAll({ type: 'Button' })).map(button => String(button.key))
-    const fields = (await ui.findAll({ type: 'Box' })).filter(box => String(box.key).endsWith('-feld'))
+    const fields = (await ui.findAll({ type: 'Box' })).filter(box => String(box.key).endsWith('-feld') && box.key !== 'ci-feld')
     await ui.unmount()
 
     return { svgs, keys, fields }
   }
 
-  // No compose file here, so no stack: the other nine, in the band's order.
+  // No compose file here, so no stack: the other six, in the band's order.
   const icons = Object.entries(ICON_SVG).filter(([key]) => key !== 'stack')
-  for (const bodyColumns of [100, 80, 73, 64, 30]) {
+  for (const bodyColumns of [100, 80, 69, 64, 30]) {
     const { svgs, keys, fields } = await svgsAt(bodyColumns, 'desktop')
     // The gauge's ring stands before the overview and the settings; in the two-row band it leads the first row.
     const ring = kontextIcon(8).alt
     const alts = icons.map(([, icon]) => icon.alt)
-    const wanted = bodyColumns < 73 ? [ring, ...alts] : [...alts.slice(0, -2), ring, ...alts.slice(-2)]
+    const wanted = bodyColumns < 65 ? [ring, ...alts] : [...alts.slice(0, -2), ring, ...alts.slice(-2)]
     expect(svgs.map(svg => svg.props.alt)).toEqual(wanted)
     // Every image is as wide as its field and as tall as its drawing, so the viewBox centers the glyph in
     // the field the Button's hover patch covers.
     const sizes = icons.map(([, icon]) => [ICON_BOX * CELL_PX, 'height' in icon ? icon.height : ICON_SVG_SIZE])
     const ringSize = [ICON_BOX * CELL_PX, ICON_SVG_SIZE]
     expect(svgs.map(svg => [svg.props.width, svg.props.height])).toEqual(
-      bodyColumns < 73 ? [ringSize, ...sizes] : [...sizes.slice(0, -2), ringSize, ...sizes.slice(-2)],
+      bodyColumns < 65 ? [ringSize, ...sizes] : [...sizes.slice(0, -2), ringSize, ...sizes.slice(-2)],
     )
     // The Buttons that take the press are still there, in the order of the icons.
-    expect(keys.filter(key => ACTION_KEYS.includes(key))).toEqual(['fable', 'meinung', 'review', 'handoff', 'pruefen', 'merge', 'repair', 'uebersicht', 'einstellungen'])
+    expect(keys.filter(key => ACTION_KEYS.includes(key))).toEqual(['fable', 'meinung', 'review', 'repair', 'uebersicht', 'einstellungen'])
     expect(keys).toContain('kontext')
     // Each field centers its icon in the row, so all stand on one line.
-    expect(fields).toHaveLength(10)
+    expect(fields).toHaveLength(7)
     expect(fields.every(box => box.props.alignItems === 'center')).toBe(true)
   }
   expect((await svgsAt(75, 'terminal')).svgs).toEqual([])
 })
 
-test('beside a compose file the band offers the stack rebuild, before the check, in the logo\'s own size', async ($, on) => {
+test('beside a compose file the band offers the stack rebuild, before the repair, in the logo\'s own size', async ($, on) => {
   const cwd = `${BETA}\\.claude\\worktrees\\a`
   on('fs.list', () => ({
     value: ['docker-compose.yml', 'README.md'].map(name => ({ name, kind: 'file', size: 0, mtimeMs: 0, isLink: false })),
@@ -3039,7 +3031,7 @@ test('beside a compose file the band offers the stack rebuild, before the check,
     const keys = (await ui.findAll({ type: 'Button' })).map(button => String(button.key))
     const svgs = await ui.findAll({ type: 'Svg' })
     await ui.unmount()
-    expect(keys.filter(key => ACTION_KEYS.includes(key))).toEqual(['fable', 'meinung', 'review', 'handoff', 'stack', 'pruefen', 'merge', 'repair', 'uebersicht', 'einstellungen'])
+    expect(keys.filter(key => ACTION_KEYS.includes(key))).toEqual(['fable', 'meinung', 'review', 'stack', 'repair', 'uebersicht', 'einstellungen'])
     const alts = Object.values(ICON_SVG).map(icon => icon.alt)
     const ring = kontextIcon(8).alt
     expect(svgs.map(svg => svg.props.alt)).toEqual(
@@ -3048,114 +3040,8 @@ test('beside a compose file the band offers the stack rebuild, before the check,
     const logo = svgs.find(svg => svg.props.alt === ICON_SVG.stack.alt)
     expect(logo?.props).toMatchObject({ width: ICON_BOX * CELL_PX, height: ICON_SVG.stack.height })
   }
-  // One more action takes more room than the nine.
+  // One more action takes more room than the six.
   expect(bandBreite('icons', { ...ZIEL, hasStack: true })).toBeGreaterThan(bandBreite('icons', ZIEL))
-})
-
-async function pressHandoff($: TestEngine, bodyColumns = 100) {
-  const band = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface: 'desktop' })
-  await afterCooldown($)
-  await band.press({ key: 'handoff' })
-  await band.unmount()
-}
-
-test('the handoff prompt asks for a message a fresh session can start from, and changes and starts nothing', async () => {
-  const prompt = handoffPrompt('Beta')
-  expect(prompt).toContain('„Beta“')
-  // What the repository cannot tell goes in; what the new session reads there itself stays out.
-  expect(prompt).toContain('was schon erledigt und entschieden ist (mit dem Grund)')
-  expect(prompt).toContain('was offen ist und womit es weitergeht')
-  expect(prompt).toContain('lass weg und nenne nur, wo sie nachsehen soll')
-  expect(prompt).toContain('Keine Gesprächsgeschichte')
-  // Ready to paste as the first message; nothing is started or changed.
-  expect(prompt).toContain('unverändert als erste Nachricht')
-  expect(prompt).toContain('Ändere nichts und starte nichts')
-  // Goals, not a form: no length cap and no fixed headings.
-  expect(prompt).not.toMatch(/Höchstens|\d+ Zeilen|Überschrift/)
-})
-
-test('the handoff button submits the prompt as the person\'s own words, in a wide and a narrow band, and a refusal is a toast', async ($, on) => {
-  let isRefused = false
-  const { sent, toasts } = await meinungSession($, on, text => (isRefused ? { drop: 'Stop-Hook' } : { text }))
-
-  await pressHandoff($, 100)
-  await pressHandoff($, 70)
-  expect(sent.map(prompt => prompt.text)).toEqual([handoffPrompt('Beta'), handoffPrompt('Beta')])
-  expect(sent[0].origin).toMatchObject({ asUser: true })
-  expect(toasts).toEqual([])
-
-  isRefused = true
-  await pressHandoff($)
-  expect(toasts).toEqual(['Die Übergabe wurde nicht angefordert: Stop-Hook'])
-})
-
-async function pressMerge($: TestEngine, bodyColumns = 100) {
-  const band = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface: 'desktop' })
-  await afterCooldown($)
-  await band.press({ key: 'merge' })
-  await band.unmount()
-}
-
-test('the merge prompt merges the open pull requests in order, solves and merges the fitting issues, and keeps its limits', async () => {
-  const prompt = mergePrompt('Beta')
-  expect(prompt).toContain('„Beta“')
-  expect(prompt.indexOf('1. PRs')).toBeLessThan(prompt.indexOf('2. Issues'))
-  // A sensible order, merged only on green checks.
-  expect(prompt).toContain('erst die unabhängigen, dann die, die darauf aufbauen')
-  expect(prompt).toContain('dessen Checks grün sind')
-  // The issues are solved in their own pull requests and merged too, again on green checks.
-  expect(prompt).toContain('eigenen Branch mit eigenem PR („Closes #n“)')
-  expect(prompt).toContain('merge ihn, wenn die Checks grün sind')
-  // The limits that keep one click safe, and what stays open is named.
-  expect(prompt).toContain('kein Force-Push')
-  expect(prompt).toContain('keine Entwürfe mergen')
-  expect(prompt).toContain('lässt du liegen und nennst es mir mit dem Grund')
-})
-
-test('the merge button submits the prompt as the person\'s own words, in a wide and a narrow band, and a refusal is a toast', async ($, on) => {
-  let isRefused = false
-  const { sent, toasts } = await meinungSession($, on, text => (isRefused ? { drop: 'Stop-Hook' } : { text }))
-
-  await pressMerge($, 100)
-  await pressMerge($, 70)
-  expect(sent.map(prompt => prompt.text)).toEqual([mergePrompt('Beta'), mergePrompt('Beta')])
-  expect(sent[0].origin).toMatchObject({ asUser: true })
-  expect(toasts).toEqual([])
-
-  isRefused = true
-  await pressMerge($)
-  expect(toasts).toEqual(['Merge und Issues wurden nicht gestartet: Stop-Hook'])
-})
-
-test('a count label is raised as small digits, the plus included', async () => {
-  expect(raised('3')).toBe('³')
-  expect(raised('12')).toBe('¹²')
-  expect(raised('100+')).toBe('¹⁰⁰⁺')
-  expect(raised('')).toBe('')
-})
-
-test('the merge icon carries the number of open pull requests as raised digits, on the desktop and the terminal', async ($, on) => {
-  const self = { sessionId: 'local_b', title: 'Neu', cwd: `${BETA}\\.claude\\worktrees\\a` }
-  const clock = mock.clock(on)
-  mock.store(on)
-  on('mcp.call', fakeDesktop(self, []).hook)
-  on('command.register', () => ({ value: { command: 'projektfarbe' } }))
-  on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('session.cwd', () => ({ value: self.cwd }))
-  on('turn.complete', () => ({ text: '' }))
-  on('process.run', () => ghList([1, 2, 3]))
-  await $.session.start({ cwd: self.cwd, surface: 'desktop', isInteractive: true })
-  await clock.settle()
-
-  const badges = async (surface: 'desktop' | 'terminal') => {
-    const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 100 }, surface })
-    const texts = await ui.findAll({ type: 'Text' })
-    await ui.unmount()
-
-    return texts.map(text => text.text).filter(text => /^[⁰¹²³⁴⁵⁶⁷⁸⁹]+$/.test(text))
-  }
-  expect(await badges('desktop')).toEqual(['³'])
-  expect(await badges('terminal')).toEqual(['³'])
 })
 
 async function pressKey($: TestEngine, key: string, bodyColumns = 100) {
@@ -3164,26 +3050,6 @@ async function pressKey($: TestEngine, key: string, bodyColumns = 100) {
   await band.press({ key })
   await band.unmount()
 }
-
-test('the check prompt goes from quality to tests to the real flow, may set up Playwright, and keeps its limits', async () => {
-  const prompt = pruefenPrompt('Beta')
-  expect(prompt).toContain('„Beta“')
-  const order = ['1. Qualität', '2. Tests', '3. E2E', '4. Stack'].map(step => prompt.indexOf(step))
-  expect(order.every(at => at >= 0)).toBe(true)
-  expect(order).toEqual([...order].sort((a, b) => a - b))
-  // Tests that would be red without the change; production code is left alone.
-  expect(prompt).toContain('Tests, die ohne die Änderung rot wären')
-  expect(prompt).toContain('Produktivcode änderst du dafür nicht')
-  // The real flow: Playwright, set up if missing and said so; the project's own skills first; snapshots reported.
-  expect(prompt).toContain('mit Playwright')
-  expect(prompt).toContain('richte es minimal ein und sag mir, was du installiert hast')
-  expect(prompt).toContain('Nutze die Skills und Skripte des Projekts')
-  expect(prompt).toContain('melde Abweichungen, statt sie ungefragt zu aktualisieren')
-  expect(prompt).toContain('Das ist nur lesen')
-  // Limits.
-  expect(prompt).toContain('nichts pushen, nichts mergen, keine Tests löschen oder abschwächen')
-  expect(prompt).toContain('halte an und sag mir, woran es liegt')
-})
 
 test('the stack prompt looks before it builds, builds without touching data, and checks the running state', async () => {
   const prompt = stackPrompt('Beta')
@@ -3204,23 +3070,21 @@ test('the stack prompt looks before it builds, builds without touching data, and
   expect(prompt).toContain('keine Container anfassen, die nicht zu diesem Stack gehören')
 })
 
-test('the check and stack buttons submit their prompts as the person\'s own words, and a refusal is a toast', async ($, on) => {
+test('the stack button submits its prompt as the person\'s own words, and a refusal is a toast', async ($, on) => {
   on('fs.list', () => ({
     value: [{ name: 'compose.yaml', kind: 'file', size: 0, mtimeMs: 0, isLink: false }],
   }))
   let isRefused = false
   const { sent, toasts } = await meinungSession($, on, text => (isRefused ? { drop: 'Stop-Hook' } : { text }))
 
-  await pressKey($, 'pruefen', 100)
-  await pressKey($, 'stack', 70)
-  expect(sent.map(prompt => prompt.text)).toEqual([pruefenPrompt('Beta'), stackPrompt('Beta')])
+  await pressKey($, 'stack', 100)
+  expect(sent.map(prompt => prompt.text)).toEqual([stackPrompt('Beta')])
   expect(sent[0].origin).toMatchObject({ asUser: true })
   expect(toasts).toEqual([])
 
   isRefused = true
-  await pressKey($, 'pruefen')
   await pressKey($, 'stack')
-  expect(toasts).toEqual(['Die Prüfung wurde nicht gestartet: Stop-Hook', 'Der Stack wurde nicht neu gebaut: Stop-Hook'])
+  expect(toasts).toEqual(['Der Stack wurde nicht neu gebaut: Stop-Hook'])
 })
 
 test('the settings icon opens the color picker with the mode switch and the hide button', async ($, on) => {
@@ -3338,7 +3202,7 @@ test('the repair icon opens the three entries where the counts stand: the wrench
     expect(open.keys).toEqual(expect.arrayContaining(['repair-ui', 'repair-repo', 'upgrade']))
     expect(open.keys).not.toContain('prs')
     expect(open.keys).not.toContain('issues')
-    for (const key of ['fable', 'meinung', 'review', 'handoff', 'pruefen', 'merge', 'repair', 'kontext', 'uebersicht', 'einstellungen']) {
+    for (const key of ['fable', 'meinung', 'review', 'repair', 'kontext', 'uebersicht', 'einstellungen']) {
       expect(open.keys, `${key} at ${bodyColumns}`).toContain(key)
     }
     expect(open.texts.some(text => text.includes('Beta'))).toBe(true)
@@ -3480,7 +3344,7 @@ test('on the terminal the repair icon is a text glyph that turns into a cross, a
 test('the prompts document shows what each button does, what to check, and the text itself', async () => {
   const doc = promptsMarkdown()
   expect(doc.startsWith('# Prompts hinter den Band-Knöpfen')).toBe(true)
-  expect(PROMPT_INFO.map(info => info.key)).toEqual(['fable', 'meinung', 'review', 'handoff', 'merge', 'pruefen', 'stack', 'dev', 'repair-ui', 'repair-repo', 'upgrade'])
+  expect(PROMPT_INFO.map(info => info.key)).toEqual(['fable', 'meinung', 'review', 'stack', 'dev', 'repair-ui', 'repair-repo', 'upgrade'])
   for (const info of PROMPT_INFO) {
     expect(doc).toContain(`## ${info.name} (\`${info.key}\`)`)
     expect(doc).toContain(info.does)
@@ -3500,7 +3364,7 @@ test('/projektfarbe prompts prints that document', async ($, on) => {
   expect((await $.command.run({ ...RUN, args: 'prompts' })).text).toBe(promptsMarkdown())
 })
 
-// The CI row: the pushed head's jobs, from one GraphQL query, and how far the running one is.
+// The band's CI: the pushed head's jobs, from one GraphQL query, and how far the running one is.
 
 const iso = (ms: number): string => new Date(ms).toISOString()
 
@@ -3651,7 +3515,7 @@ test('a running job\'s percent is pytest\'s while its step runs, else the share 
   expect(jobFortschritt(job(true), null, T0)).toEqual({ prozent: null, restSek: null, quelle: null })
 })
 
-test('the CI row counts green, names the red, shows the slowest running job and fits its width', () => {
+test('the CI shows its most urgent reading, and in full counts green, names the red and the slowest running job', () => {
   const commit = ciCommitOf(
     ciAnswer(
       [
@@ -3668,27 +3532,20 @@ test('the CI row counts green, names the red, shows the slowest running job and 
   )!
   const anzeige = ciAnzeige(commit, () => ({ dauerSek: 300, kurve: null }), T0 + 213_000)!
   expect(anzeige).toMatchObject({ gruen: 2, rot: 1, laeuft: 1, wartet: 1, restSek: 87, isFertig: false })
-  // The row leads to the pull request's checks.
+  // A press leads to the pull request's checks.
   expect(anzeige.url).toBe('https://github.com/me/beta/pull/331/checks')
-  const plain = (form: 'voll' | 'kurz') => ciTeile(anzeige, form).map(teil => teil.text)
-  expect(plain('voll')).toEqual([
-    `✓${NBSP}2`,
-    `✕${NBSP}1${NBSP}Backend`,
-    `◔${NBSP}Frontend${NBSP}71${NBSP}%${NBSP}·${NBSP}~2${NBSP}Min`,
-    `○${NBSP}1${NBSP}wartet`,
-  ])
-  expect(plain('kurz')).toEqual([`✓${NBSP}2`, `✕${NBSP}1`, `◔${NBSP}71${NBSP}%${NBSP}~2${NBSP}Min`, `○${NBSP}1`])
-  expect(ciTeile(anzeige, 'voll').map(teil => teil.ton)).toEqual(['gruen', 'rot', 'laeuft', 'leise'])
-  // The red part's card names the job in full; the running one says where its percent comes from.
-  expect(ciTeile(anzeige, 'voll')[1]?.hint).toBe('Rot: Backend (pytest + ruff + persistence)')
-  expect(ciTeile(anzeige, 'voll')[2]?.hint).toContain('geschätzt aus der Dauer des letzten grünen Laufs')
-  expect(ciTon(anzeige)).toBe('rot')
-  expect(ciText(anzeige)).toBe('CI: ✓ 2 · ✕ 1 Backend · ◔ Frontend 71 % · ~2 Min · ○ 1 wartet')
-
-  // Wide enough: the names; narrow: symbols and numbers.
-  expect(ciForm(80, anzeige)).toBe('voll')
-  expect(ciForm(30, anzeige)).toBe('kurz')
-  expect(ciForm(40, anzeige, true)).toBe('kurz')
+  // Red comes first in the band; the card and /projektfarbe say it all, an estimated percent as one.
+  expect(ciStand(anzeige)).toEqual({ text: `✕${NBSP}1`, ton: 'rot' })
+  expect(ciText(anzeige)).toBe('CI: ✓ 2 · ✕ 1 Backend · ◔ Frontend 71 % (geschätzt) · ~2 Min · ○ 1 wartet')
+  expect(ciHint(anzeige)).toBe(ciText(anzeige))
+  expect(ciStand({ ...anzeige, rot: 0 })).toEqual({ text: `◔${NBSP}71${NBSP}%`, ton: 'laeuft' })
+  // No baseline to compare with: how many run.
+  expect(ciStand({ ...anzeige, rot: 0, haupt: { name: 'A', prozent: null, quelle: null } }).text).toBe(`◔${NBSP}1`)
+  expect(ciStand({ ...anzeige, rot: 0, laeuft: 0 })).toEqual({ text: `○${NBSP}1`, ton: 'leise' })
+  expect(ciStand({ ...anzeige, rot: 0, laeuft: 0, wartet: 0 }).text).toBe('○')
+  expect(ciStand({ ...anzeige, rot: 0, laeuft: 0, wartet: 0, isFertig: true, abgebrochen: 2 })).toEqual({ text: `⊘${NBSP}2`, ton: 'leise' })
+  // The widest reading fits the room the band always keeps, so a run never switches the layout.
+  expect(4 + [...ciStand({ ...anzeige, rot: 0, haupt: { name: 'A', prozent: 99, quelle: 'log' } }).text].length).toBeLessThanOrEqual(ciZellen(true))
 
   // Done and green: the count says so, the row is green.
   const gruen = ciAnzeige(
@@ -3696,9 +3553,11 @@ test('the CI row counts green, names the red, shows the slowest running job and 
     () => null,
     T0,
   )!
-  expect(ciTeile(gruen, 'voll').map(teil => teil.text)).toEqual([`✓${NBSP}2${NBSP}grün`])
-  expect(ciTon(gruen)).toBe('gruen')
-  // A head without workflow runs has no row.
+  expect(ciStand(gruen)).toEqual({ text: `✓${NBSP}2`, ton: 'gruen' })
+  expect(ciText(gruen)).toBe('CI: ✓ 2 grün')
+  // A head without workflow runs: the band still says something.
+  expect(ciStand(null)).toEqual({ text: '-', ton: 'leise' })
+  expect(ciHint(null)).toBe('CI: kein Lauf für den gepushten Stand')
   expect(ciAnzeige(ciCommitOf(ciAnswer([]))!, () => null, T0)).toBeNull()
 })
 
@@ -3776,20 +3635,19 @@ async function ciSession(
   return { clock, graphql }
 }
 
-/** The CI row's texts as the band draws them, blanks plain; empty without a row. */
-async function ciRowOf($: Tested, bodyColumns = 120): Promise<string[]> {
-  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface: 'desktop' })
-  const row = await ui.find({ key: 'ci-zeile' })
-  // The word and the parts, which start with their symbol; the hover cards are left out.
-  const texts = row === undefined ? [] : await ui.findAll({ type: 'Text' })
-  const ci = await ui.find({ key: 'ci' })
+/** The band's CI: its word, its reading and its card, blanks plain. */
+async function ciOf($: Tested, bodyColumns = 120, props: Record<string, unknown> = {}) {
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns, ...props }, surface: 'desktop' })
+  const feld = (await ui.findAll({ type: 'Box' })).find(box => box.key === 'ci-feld')
+  const button = await ui.find({ key: 'ci' })
+  const card = (await ui.findAll({ type: 'Box' })).find(box => box.props.display === 'none' && box.text.startsWith('CI:'))
   await ui.unmount()
-  const parts = texts.map(text => text.text.split(NBSP).join(' ')).filter(text => /^[✓✕◔○⊘] /.test(text))
+  const whole = (feld?.text ?? '').split(NBSP).join(' ')
 
-  return row === undefined ? [] : [ci?.text ?? 'CI', ...parts]
+  return { stand: whole.slice(0, whole.length - (card?.text.length ?? 0)), karte: card?.text, button: button?.text }
 }
 
-test('the band\'s CI row shows the pushed head\'s jobs, with pytest\'s percent from the last green log', async ($, on) => {
+test('the band\'s CI shows the pushed head\'s jobs, with pytest\'s percent from the last green log', async ($, on) => {
   let stand: 'laeuft' | 'fertig' = 'laeuft'
   const now = CI_START
   const answer = () =>
@@ -3807,20 +3665,25 @@ test('the band\'s CI row shows the pushed head\'s jobs, with pytest\'s percent f
   const { clock, graphql } = await ciSession($, on, () => answer())
 
   // 80 s into the tests: 20 % on the last green run's curve, 300 s of its 400 to go.
-  expect(await ciRowOf($)).toEqual(['CI', '✓ 1', '◔ Backend 20 % · ~5 Min'])
+  expect(await ciOf($)).toEqual({ stand: 'CI: ◔ 20 %', karte: 'CI: ✓ 1 · ◔ Backend 20 % · ~5 Min', button: 'CI:' })
+  // It stands in the band itself, in every layout: no row below it.
+  expect((await drawBand($, 120)).isStacked).toBe(false)
+  for (const bodyColumns of [100, 60, 30]) {
+    expect((await ciOf($, bodyColumns)).stand).toBe('CI: ◔ 20 %')
+  }
   const asked = graphql.length
 
-  // While it runs gh is asked every 30 s, and the row follows the clock in between.
+  // While it runs gh is asked every 30 s, and the band follows the clock in between.
   await clock.advance(30_000)
   await clock.settle()
   expect(graphql.length).toBe(asked + 1)
-  expect((await ciRowOf($))[2]).toBe('◔ Backend 27 % · ~5 Min')
+  expect((await ciOf($)).stand).toBe('CI: ◔ 27 %')
 
   // Done: green, and no more questions.
   stand = 'fertig'
   await clock.advance(30_000)
   await clock.settle()
-  expect(await ciRowOf($)).toEqual(['CI', '✓ 2 grün'])
+  expect(await ciOf($)).toMatchObject({ stand: 'CI: ✓ 2', karte: 'CI: ✓ 2 grün' })
   const done = graphql.length
   await clock.advance(10 * 60_000)
   await clock.settle()
@@ -3828,10 +3691,10 @@ test('the band\'s CI row shows the pushed head\'s jobs, with pytest\'s percent f
   expect((await $.command.run({ ...RUN, args: '' })).text).toContain('CI: ✓ 2 grün')
 })
 
-test('without an upstream the band has no CI row and gh is not asked', async ($, on) => {
+test('without an upstream the band still shows the CI, as a dash, and gh is not asked', async ($, on) => {
   const { graphql } = await ciSession($, on, () => ciAnswer([]), () => null)
   expect(graphql).toEqual([])
-  expect(await ciRowOf($)).toEqual([])
+  expect(await ciOf($)).toMatchObject({ stand: 'CI: -', karte: 'CI: kein Lauf für den gepushten Stand' })
   // The band itself is as it was: one row.
   expect((await drawBand($, 100)).isStacked).toBe(false)
 })
@@ -3857,7 +3720,30 @@ test('a head without runs is asked once; one pushed while the session watches wa
   await clock.advance(10 * 60_000)
   await clock.settle()
   expect(graphql.length).toBeLessThanOrEqual(asked + 2)
-  expect(await ciRowOf($)).toEqual([])
+  expect(await ciOf($)).toMatchObject({ stand: 'CI: -', karte: 'CI: kein Lauf für den gepushten Stand' })
+})
+
+test('the CI stands right after the issues, stays while the repair entries are open, and moves down only where the first row is full', async ($, on) => {
+  await startBand($, on, `${BETA}\\.claude\\worktrees\\a`)
+
+  const { band } = await repairBand($, 100)
+  const whole = async () => (await band.find({ type: 'Box' }))?.text ?? ''
+  const at = (await whole()).indexOf('CI:')
+  expect(at).toBeGreaterThan((await whole()).indexOf('Issues:'))
+  expect(at).toBeLessThan((await whole()).indexOf('Kontext'))
+  await band.press({ key: 'repair' })
+  expect(await whole()).toContain('CI:')
+  await band.unmount()
+
+  const inhalt = { name: 4, prs: 2, issues: 2, percent: 1 }
+  const wide = Array.from({ length: 80 }, (_, i) => i + 1).find(columns => ciObenInZwei(columns, inhalt)) ?? 0
+  for (const [bodyColumns, row] of [[wide, 0], [wide - 1, 1]] as const) {
+    const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface: 'desktop' })
+    const rows = (await ui.findAll({ type: 'Box' })).filter(box => box.props.justifyContent === 'space-between')
+    await ui.unmount()
+    expect(rows).toHaveLength(2)
+    expect(rows.map(one => one.text.includes('CI:'))).toEqual([row === 0, row === 1])
+  }
 })
 
 test('a yes/no question at the end of an answer is found; open questions, choices and mid-text questions are not', () => {
@@ -4119,12 +4005,12 @@ const bandKeys = async ($: TestEngine, bodyColumns = 100): Promise<string[]> => 
   return keys
 }
 
-test('with a dev script the band shows the dev icon after the handoff; without a server a press asks for one', async ($, on) => {
+test('with a dev script the band shows the dev icon after the review; without a server a press asks for one', async ($, on) => {
   const { sent, toasts } = await devSession($, on)
 
   for (const bodyColumns of [100, 70, 30]) {
     const keys = await bandKeys($, bodyColumns)
-    expect(keys.filter(key => ACTION_KEYS.includes(key) || key === 'dev')).toEqual(['fable', 'meinung', 'review', 'handoff', 'dev', 'pruefen', 'merge', 'repair', 'uebersicht', 'einstellungen'])
+    expect(keys.filter(key => ACTION_KEYS.includes(key) || key === 'dev')).toEqual(['fable', 'meinung', 'review', 'dev', 'repair', 'uebersicht', 'einstellungen'])
   }
   // One more action takes more room.
   expect(bandBreite('icons', { ...ZIEL, hasDev: true })).toBeGreaterThan(bandBreite('icons', ZIEL))
