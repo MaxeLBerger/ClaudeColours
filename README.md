@@ -161,7 +161,7 @@ Der Schlafmodus nimmt den Farben die Reizwirkung, ohne die Projekte schwerer unt
 - Das Umschalten zwischen bunt und Schlafmodus benennt alle offenen Sessions um; bei Namen, die du selbst vergeben hast, fragt die App wieder nach.
 - Im Schlafmodus gibt es 10 Plätze statt 18, weil sich gedämpfte Farben weniger weit voneinander entfernen lassen. Mit mehr Projekten wiederholen sich Formen und Farben.
 - Die Bandfarben des Schlafmodus sind für dunkle Terminal-Hintergründe gewählt; auf hellem Grund wirken sie blass.
-- Die CI-Anzeige kennt nur den gepushten Stand mit Upstream (`git push -u`); ein Branch ohne Upstream oder ein Repository, dessen CI nur auf PRs läuft und noch keinen hat, zeigt keine Zeile. Ihre Prozentzahl ist eine Vorhersage aus dem letzten grünen Lauf: Haben sich die Tests seither stark verändert, weicht sie ab, und ein Job, der scheitert, endet früher als sein Vergleich. Welche Tests rot sind, zeigt sie nicht, nur welcher Job; das steht hinter dem Klick. Ein Job, der nie grün war, hat keine Prozentzahl.
+- Die CI-Anzeige kennt nur den gepushten Stand mit Upstream (`git push -u`); ein Branch ohne Upstream oder ein Repository, dessen CI nur auf PRs läuft und noch keinen hat, zeigt `CI: -`. Ihre Prozentzahl ist eine Vorhersage aus dem letzten grünen Lauf: Haben sich die Tests seither stark verändert, weicht sie ab, und ein Job, der scheitert, endet früher als sein Vergleich. Welche Tests rot sind, zeigt sie nicht, nur welcher Job; das steht hinter dem Klick. Ein Job, der nie grün war, hat keine Prozentzahl.
 - Ein Name, der selbst mit einer dieser Formen und einem Leerzeichen beginnt (zum Beispiel `■ Aufgaben`), wird vom Mod wie eine Farbmarke behandelt.
 
 ## Entwickeln
