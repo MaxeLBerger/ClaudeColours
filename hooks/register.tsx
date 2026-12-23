@@ -31,7 +31,10 @@ import {
   devIcon,
   devPrompt,
   devText,
-  devZellen,
+  devPlatzInZwei,
+  devPortHint,
+  devPortText,
+  devPortZellen,
   DEV_GLYPH,
   LAUSCHER_WINDOWS,
   LAUSCHER_LSOF,
@@ -1622,8 +1625,8 @@ export const register: Register = on => {
     const dev = state.dev ?? null
     const devLage = dev?.lage ?? 'aus'
     const showsDev = state.hasDev === true || devLage !== 'aus'
-    // The port of this folder's server stands beside the icon, in the success color: which one is up, at a glance.
-    const devPort = dev?.lage === 'hier' ? String(dev.ports[0]) : null
+    // The port of a running dev server stands right of the CI: which one is up, at a glance.
+    const devPort = devPortText(dev)
     const inhalt: BandInhalt = {
       name: [...state.project].length,
       prs: countRest(openPrs, state.newPrs).length,
@@ -1732,9 +1735,6 @@ export const register: Register = on => {
         hint: devHint(dev),
         icon: DEV_GLYPH[devLage],
         svg: devIcon(devLage),
-        ...(devPort === null
-          ? {}
-          : { badge: `${NBSP}${devPort}`, tone: { color: 'success' }, width: devZellen(devPort.length) }),
         press: () => devDruck($),
       },
       {
@@ -1950,6 +1950,31 @@ export const register: Register = on => {
         </Box>
       </Box>
     )
+    // The running dev server's port, right of the CI and built like it: green for a server of this folder, the
+    // warning color where only another folder of the repository runs one. The word opens the port shown.
+    const devPortFeld =
+      dev === null || devPort === null ? null : (
+        <Box key="dev-port-feld">
+          <Button key="dev-port" plain dimColor onPress={() => openRepo($, `http://localhost:${dev.ports[0]}`, 'Der Dev-Server')}>
+            Dev:
+          </Button>
+          <Text color={devLage === 'hier' ? 'success' : 'warning'} bold>
+            {`${NBSP}${devPort}`}
+          </Text>
+          <Box
+            position="absolute"
+            top={0}
+            right={Math.ceil(devPortZellen(devPort.length, isMono))}
+            display="none"
+            hover={{ display: 'flex' }}
+            backgroundColor="subtle"
+            paddingX={1}
+          >
+            <Text>{devPortHint(dev)}</Text>
+          </Box>
+        </Box>
+      )
+    const devPlatz = devPlatzInZwei(columns, inhalt, isMono)
     const isCiOben = form !== null || ciObenInZwei(columns, inhalt, isMono)
 
     // Too narrow for one row: two rows. Name, counts and a short gauge above; below the session actions at
@@ -1957,8 +1982,7 @@ export const register: Register = on => {
     // the one-row layouts' own guard (`flexWrap="nowrap"`, `overflow="hidden"`): `nameBudget` only shrinks
     // the name, and nothing shrinks the session actions, so a row that still does not fit (a long name held
     // to `NAME_MIN`, or too many actions for the width) is cut off at its right edge instead of wrapping
-    // into a third or fourth row, which broke "never three" once the dev icon's port badge made the second
-    // row wider.
+    // into a third or fourth row, which broke "never three" once.
     if (form === null) {
       return above(
         <Box flexDirection="column">
@@ -1972,6 +1996,7 @@ export const register: Register = on => {
                 </Box>
               )}
               {isCiOben ? ciFeld : null}
+              {devPlatz === 'oben' ? devPortFeld : null}
             </Box>
             {!showsGauge ? null : draw(kontextDef(true))}
           </Box>
@@ -1979,6 +2004,7 @@ export const register: Register = on => {
             <Box columnGap={1}>
               <Box columnGap={ICON_GAP}>{sessionActions}</Box>
               {isCiOben ? null : ciFeld}
+              {devPlatz === 'unten' ? devPortFeld : null}
             </Box>
             <Box columnGap={ICON_GAP}>{settingActions}</Box>
           </Box>
@@ -2003,6 +2029,7 @@ export const register: Register = on => {
             </Box>
           )}
           {ciFeld}
+          {devPortFeld}
         </Box>
         <Box columnGap={ICON_GAP}>
           {!showsGauge ? null : draw(kontextDef(form.hasPercent))}

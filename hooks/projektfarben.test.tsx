@@ -78,7 +78,8 @@ import {
   devOrt,
   devPrompt,
   devText,
-  devZellen,
+  devPlatzInZwei,
+  devPortZellen,
   lauscherAusJson,
   lauscherAusLsof,
   ordnerAusLsof,
@@ -4118,13 +4119,69 @@ test('a folder without a dev server has no dev icon, until a server of the repos
   await sessionClock?.settle()
   expect(await bandKeys($)).toContain('dev')
 
-  // The running server's port stands beside the icon, in a field as much wider, and the band counts it.
+  // The icon's field stays an icon wide: the port stands right of the CI (next test).
   const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 120 }, surface: 'desktop' })
   const feld = (await ui.findAll({ type: 'Box' })).find(box => String(box.key) === 'dev-feld')
-  const texts = (await ui.findAll({ type: 'Text' })).map(text => text.text)
   await ui.unmount()
-  expect(feld?.props.width).toBe(devZellen(4))
-  expect(texts.some(text => text.endsWith('5173'))).toBe(true)
-  expect(devZellen(null)).toBe(ICON_BOX)
-  expect(bandBreite('icons', { ...ZIEL, hasDev: true, devPort: 4 }) - bandBreite('icons', { ...ZIEL, hasDev: true })).toBe(5)
+  expect(feld?.props.width).toBe(ICON_BOX)
+})
+
+test('a running dev server shows its port right of the CI, and a press opens it', async ($, on) => {
+  const { sent, ran } = await devSession($, on)
+  const look = async (bodyColumns: number) => {
+    const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface: 'desktop' })
+    const boxes = await ui.findAll({ type: 'Box' })
+    await ui.unmount()
+
+    return {
+      rows: boxes.filter(box => box.props.justifyContent === 'space-between').map(box => box.text.split(NBSP).join(' ')),
+      feld: boxes.find(box => String(box.key) === 'dev-port-feld'),
+    }
+  }
+  const turn = async () => {
+    await $.turn.complete({ reason: 'answer', answer: 'fertig' } as never)
+    await sessionClock?.settle()
+  }
+
+  // None runs: no `Dev:`.
+  expect((await look(120)).feld).toBeUndefined()
+
+  listening = [vite(5173, HERE), vite(5180, HERE)]
+  await turn()
+  const { rows, feld } = await look(120)
+  expect(rows).toHaveLength(1)
+  expect(rows[0]).toMatch(/PRs:.*Issues:.*CI:.*Dev: 5173 \+1/)
+  expect(rows[0].indexOf('Dev: 5173')).toBeLessThan(rows[0].indexOf('Übersicht'))
+  expect(feld?.text).toContain('Dev-Server öffnen: localhost:5173, localhost:5180')
+  await pressKey($, 'dev-port')
+  expect(ran.filter(argv => argv[0] === 'rundll32')).toEqual([['rundll32', 'url.dll,FileProtocolHandler', 'http://localhost:5173']])
+
+  // Another folder's server is shown too, with whose it is; the press opens it and asks for nothing.
+  listening = [vite(5174, `${BETA}\\.claude\\worktrees\\b`)]
+  await turn()
+  expect((await look(120)).feld?.text).toContain('Dev-Server aus b, nicht dieser Stand: localhost:5174')
+  await pressKey($, 'dev-port')
+  expect(sent).toEqual([])
+
+  // Closed: it goes with the next answer.
+  listening = []
+  await turn()
+  expect((await look(120)).feld).toBeUndefined()
+})
+
+test('in two rows the port stays by the CI, moves down where the first row is full, and is never cut off', () => {
+  const inhalt = { name: 4, prs: 2, issues: 2, percent: 1, hasDev: true, devPort: 4 }
+  for (const isMono of [false, true]) {
+    const platz = Array.from({ length: 100 }, (_, i) => devPlatzInZwei(i + 1, inhalt, isMono))
+    const oben = platz.indexOf('oben')
+    expect(oben).toBeGreaterThan(0)
+    // Once there is room it stays shown: no width in between hides it again.
+    const erst = platz.findIndex(one => one !== null)
+    expect(platz.slice(erst)).not.toContain(null)
+    expect(platz.slice(oben).every(one => one === 'oben')).toBe(true)
+    // Above it stands right of the CI, so the CI is above too.
+    expect(ciObenInZwei(oben + 1, inhalt, isMono)).toBe(true)
+  }
+  expect(devPlatzInZwei(100, { ...inhalt, devPort: undefined })).toBe(null)
+  expect(bandBreite('icons', inhalt)).toBeGreaterThan(bandBreite('icons', { ...inhalt, devPort: undefined }) + devPortZellen(4))
 })

@@ -617,11 +617,22 @@ export function devIcon(lage: DevAnzeige['lage']): { alt: string; source: string
 }
 
 /**
- * The cells the dev icon's field takes: the icon's field and, while a server of this folder runs, a blank and
- * the port's digits beside it, so the band says at a glance which port is up.
+ * What stands after `Dev:` right of the band's CI while a dev server of the repository runs: its port, and how
+ * many more there are; null where none runs, and the band then shows no `Dev:`.
  */
-export function devZellen(digits: number | null): number {
-  return ICON_BOX + (digits === null ? 0 : digits + 1)
+export function devPortText(dev: DevAnzeige | null): string | null {
+  if (dev === null || dev.lage === 'aus' || dev.ports.length === 0) {
+    return null
+  }
+
+  return `${dev.ports[0]}${dev.ports.length > 1 ? `${NBSP_CI}+${dev.ports.length - 1}` : ''}`
+}
+
+/** The hover card of `Dev:`: what a press opens, and for a server of another folder that it shows that folder's state. */
+export function devPortHint(dev: DevAnzeige): string {
+  const adressen = dev.ports.map(devAdresse).join(', ')
+
+  return dev.lage === 'hier' ? `Dev-Server öffnen: ${adressen}` : `Dev-Server aus ${dev.ordner ?? 'einem anderen Ordner'}, nicht dieser Stand: ${adressen}`
 }
 
 /** The dev icon's glyph on the terminal, by state. */
@@ -706,7 +717,7 @@ export const PROMPT_INFO = [
   {
     key: 'dev',
     name: 'Dev-Server starten',
-    does: 'Das Band prüft selbst, ob ein Dev-Server aus diesem Ordner läuft (grüner Punkt: ein Druck öffnet ihn). Läuft keiner oder nur einer aus einem anderen Ordner (gelber Punkt), schickt der Knopf diesen Prompt: Ein Haiku-Subagent startet einen aus diesem Ordner.',
+    does: 'Das Band prüft selbst, ob ein Dev-Server aus diesem Ordner läuft (grüner Punkt, der Port steht als „Dev: 5173“ rechts neben der CI: ein Druck öffnet ihn). Läuft keiner oder nur einer aus einem anderen Ordner (gelber Punkt), schickt der Knopf diesen Prompt: Ein Haiku-Subagent startet einen aus diesem Ordner.',
     checks: [
       'Die Reihenfolge ist Nachsehen, Befehl finden, Starten, Prüfen; läuft schon einer aus diesem Ordner, wird kein zweiter gestartet.',
       'Kein fremder Prozess wird beendet; bei belegtem Port ein anderer Port.',
@@ -1087,7 +1098,7 @@ export type BandInhalt = {
   hasStack?: boolean
   /** True where the band shows the dev server's icon: one more action. */
   hasDev?: boolean
-  /** The digits of the port shown beside the dev icon while a server of this folder runs; none otherwise. */
+  /** The characters of `devPortText`, shown as `Dev: 5173` right of the CI; absent while no dev server runs. */
   devPort?: number
 }
 
@@ -1255,6 +1266,13 @@ const TERMINAL: Metrics = {
   slack: 0,
 }
 
+/** How many icons the band draws for this content, the overview and the settings included. */
+const aktionen = (inhalt: BandInhalt): number =>
+  ACTION_COUNT + (inhalt.hasStack === true ? 1 : 0) + (inhalt.hasDev === true ? 1 : 0)
+
+/** The cells `n` icon fields take side by side. */
+const iconGruppe = (n: number, m: Metrics): number => n * ICON_BOX + (n - 1) * m.iconGap
+
 /**
  * The cells a layout takes in one row (`isMono`: on the terminal, not the desktop); `zwei` has no
  * one-row width and answers Infinity. The row has two parts, spread to its two ends: the project with
@@ -1270,17 +1288,17 @@ export function bandBreite(stufe: BandStufe, inhalt: BandInhalt, isMono = false)
   const gapCells = form.gap === 1 ? m.gapTight : m.gap
   // Left part: the project, the session actions, the counts. Right part: the gauge, the overview and the
   // settings, one group of icon fields. Each node has a gap to the next; the two parts keep one gap between them.
-  const total = ACTION_COUNT + (inhalt.hasStack === true ? 1 : 0) + (inhalt.hasDev === true ? 1 : 0)
-  const group = (n: number, extra = 0): number => n * ICON_BOX + extra + (n - 1) * m.iconGap
+  const total = aktionen(inhalt)
   const left = [
     BLOCK_CELLS + (1 + inhalt.name) * m.name,
-    group(total - SETTING_COUNT, inhalt.hasDev === true ? devZellen(inhalt.devPort ?? null) - ICON_BOX : 0),
+    iconGruppe(total - SETTING_COUNT, m),
     (4 + inhalt.prs) * m.text,
     (7 + inhalt.issues) * m.text,
     ciZellen(isMono),
+    ...(inhalt.devPort === undefined ? [] : [devPortZellen(inhalt.devPort, isMono)]),
   ]
   const gauge = inhalt.percent === null ? 0 : kontextZellen(inhalt.percent, form.hasPercent) + m.iconGap
-  const right = [gauge + group(SETTING_COUNT)]
+  const right = [gauge + iconGruppe(SETTING_COUNT, m)]
   const nodes = [...left, ...right]
 
   return nodes.reduce((sum, cells) => sum + cells, 0) + (left.length - 1 + right.length - 1 + 1) * gapCells
@@ -1289,6 +1307,11 @@ export function bandBreite(stufe: BandStufe, inhalt: BandInhalt, isMono = false)
 /** The cells the CI takes in the band: `CI:` and the room kept for its reading. */
 export function ciZellen(isMono = false): number {
   return (3 + CI_ZEICHEN) * (isMono ? TERMINAL : DESKTOP).text
+}
+
+/** The cells `Dev:`, a blank and the port (`chars`, see `devPortText`) take right of the CI. */
+export function devPortZellen(chars: number, isMono = false): number {
+  return (5 + chars) * (isMono ? TERMINAL : DESKTOP).text
 }
 
 /**
@@ -1366,12 +1389,45 @@ export function ciObenInZwei(columns: number, inhalt: BandInhalt, isMono = false
   return nameRaum(columns, inhalt, isMono) - m.gapTight - ciZellen(isMono) >= name
 }
 
+/**
+ * Where `zwei` shows the dev server's port: in the first row right of the CI, else in the second one, and
+ * null where neither has room (or no server runs); the dot on the dev icon still says that one runs then.
+ */
+export function devPlatzInZwei(columns: number, inhalt: BandInhalt, isMono = false): 'oben' | 'unten' | null {
+  if (inhalt.devPort === undefined) {
+    return null
+  }
+  const m = isMono ? TERMINAL : DESKTOP
+  const port = m.gapTight + devPortZellen(inhalt.devPort, isMono)
+  const ci = m.gapTight + ciZellen(isMono)
+  const isCiOben = ciObenInZwei(columns, inhalt, isMono)
+  if (isCiOben && nameRaum(columns, inhalt, isMono) - ci - port >= Math.min(NAME_MIN, inhalt.name) * m.name) {
+    return 'oben'
+  }
+  // The second row: indented by the block's cells, the session actions, the CI where it stands there, the
+  // port, then the overview and the settings.
+  const unten =
+    BLOCK_CELLS +
+    iconGruppe(aktionen(inhalt) - SETTING_COUNT, m) +
+    (isCiOben ? 0 : ci) +
+    port +
+    m.gapTight +
+    iconGruppe(SETTING_COUNT, m)
+
+  return unten <= columns + m.slack ? 'unten' : null
+}
+
 /** How many characters of the name fit the first row of `zwei`, beside the block, the counts and the gauge. */
 export function nameBudget(columns: number, inhalt: BandInhalt, isMono = false): number {
   const m = isMono ? TERMINAL : DESKTOP
   const ci = ciObenInZwei(columns, inhalt, isMono) ? m.gapTight + ciZellen(isMono) : 0
 
-  return Math.max(NAME_MIN, Math.floor((nameRaum(columns, inhalt, isMono) - ci) / m.name))
+  const port =
+    inhalt.devPort !== undefined && devPlatzInZwei(columns, inhalt, isMono) === 'oben'
+      ? m.gapTight + devPortZellen(inhalt.devPort, isMono)
+      : 0
+
+  return Math.max(NAME_MIN, Math.floor((nameRaum(columns, inhalt, isMono) - ci - port) / m.name))
 }
 
 /** The name cut to `max` characters with an ellipsis; as it is when it fits. */

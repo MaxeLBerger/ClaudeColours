@@ -90,7 +90,7 @@ Grenzen: kein docker compose down mit -v, keine Volumes oder Daten löschen, kei
 
 ## Dev-Server starten (`dev`)
 
-Das Band prüft selbst, ob ein Dev-Server aus diesem Ordner läuft (grüner Punkt: ein Druck öffnet ihn). Läuft keiner oder nur einer aus einem anderen Ordner (gelber Punkt), schickt der Knopf diesen Prompt: Ein Haiku-Subagent startet einen aus diesem Ordner.
+Das Band prüft selbst, ob ein Dev-Server aus diesem Ordner läuft (grüner Punkt, der Port steht als „Dev: 5173“ rechts neben der CI: ein Druck öffnet ihn). Läuft keiner oder nur einer aus einem anderen Ordner (gelber Punkt), schickt der Knopf diesen Prompt: Ein Haiku-Subagent startet einen aus diesem Ordner.
 
 Prüfen:
 - Die Reihenfolge ist Nachsehen, Befehl finden, Starten, Prüfen; läuft schon einer aus diesem Ordner, wird kein zweiter gestartet.
