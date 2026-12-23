@@ -253,13 +253,23 @@ test('a new project gets the next free color; a picked one is kept', async () =>
     alpha: '🟩',
     gamma: '🟧',
   })
-  // All 18 taken: a color from the name, the same every time.
+  // All of them taken: a color from the name, the same every time.
   const full = Object.fromEntries(FARBEN.map((f, i) => [`p${i}`, f.mark]))
   expect(farbeFor('Delta', full).mark).toBe(farbeFor('delta', full).mark)
   expect(findFarbe('Grün')?.mark).toBe('🟩')
   expect(findFarbe('kreis weiß')?.mark).toBe('⚪')
   expect(findFarbe('🟪')?.name).toBe('lila')
   expect(findFarbe('pink')).toBe(undefined)
+  expect(findFarbe('herz türkis')?.mark).toBe('🩵')
+  // The hearts, diamonds and books come after the squares and circles, each with a shade of its own.
+  expect(FARBEN.length).toBe(37)
+  const first = Object.fromEntries(FARBEN.slice(0, 18).map((f, i) => [`p${i}`, f.mark]))
+  expect(farbeFor('Delta', first).name).toBe('herz-rosa')
+  const added = FARBEN.slice(18).map(f => f.hex)
+  expect(new Set([...added, ...FARBEN.slice(0, 18).map(f => f.hex)]).size).toBe(added.length + 9)
+  // The red heart carries a variation selector; it comes off whole, also where a title lost it.
+  expect(stripMark('❤️ Release notes')).toBe('Release notes')
+  expect(stripMark('❤ Release notes')).toBe('Release notes')
 })
 
 test('the context fill is read from the usage figures; the gauge warns from 70 %', async () => {
