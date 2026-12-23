@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projektfarben</title>
+<style>
+  :root { color-scheme: light dark; font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--color-text-primary, CanvasText); }
+  main { margin: 8px; padding: 8px; border: 1px solid var(--color-border-secondary, color-mix(in srgb, currentColor 20%, transparent)); border-radius: 9px; }
+  #band, header, #actions, #repairs { display: flex; align-items: center; }
+  #band { gap: 4px 12px; flex-wrap: wrap; }
+  header { gap: 8px; padding: 4px; max-width: 100%; }
+  h1 { margin: 0; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--project-color, GrayText); flex: none; }
+  #actions, #repairs { flex-wrap: wrap; gap: 2px; min-width: 0; }
+  #repairs { margin-top: 8px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+  button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 6px; min-width: 32px; min-height: 32px; max-width: 100%; font: inherit; color: inherit; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
+  button:enabled:hover, button[aria-expanded="true"] { background: var(--color-background-secondary, color-mix(in srgb, currentColor 9%, transparent)); }
+  button:focus-visible { outline: 2px solid Highlight; outline-offset: 0; }
+  button:disabled { opacity: .5; cursor: default; }
+  [hidden], #repairs[hidden], p:empty { display: none; }
+  svg { flex: none; width: 19px; height: 19px; }
+  p { margin: 5px 4px 0; font-size: .9rem; overflow-wrap: anywhere; }
+  #hint { color: var(--color-text-secondary, inherit); }
+</style></head>
+<body><main><div id="band">
+<header><span id="swatch" aria-hidden="true"></span><h1 id="project">Projektfarben</h1></header>
+<div id="actions" role="group" aria-label="Prompt-Aktionen"></div></div>
+<div id="repairs" role="group" aria-label="Reparaturaufträge" hidden></div>
+<p id="hint" aria-hidden="true"></p>
+<p id="status" role="status"></p></main><!-- script --></body></html>

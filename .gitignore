@@ -1,3 +1,7 @@
 .claude-plugin/types/
 .DS_Store
 *.log
+/codex/node_modules/
+/codex/dist/
+/antigravity/node_modules/
+/antigravity/dist/

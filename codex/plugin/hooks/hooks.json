@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "Stop": [{
+      "hooks": [{
+        "type": "command",
+        "command": "node -e \"require(require('node:path').join(process.env.PLUGIN_ROOT,'title-hook.cjs'))\"",
+        "async": true,
+        "timeout": 30,
+        "statusMessage": "Projektfarbe im Chat-Titel aktualisieren"
+      }]
+    }]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "projektfarben",
+  "version": "0.2.0",
+  "description": "Projektfarben in lokalen Chat-Titeln und die Prompt-Leiste des Claude-Mods im Codex-Chat.",
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Projektfarben",
+        "shortDescription": "Projektfarben und Prompt-Aktionen für lokale Chats",
+        "category": "Productivity",
+        "defaultPrompt": ["Öffne das Projektfarben-Panel für dieses Projekt."]
+      }
+    }
+  }
+}

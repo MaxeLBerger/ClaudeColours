@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Projektfarben</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font: 13.5px/1.45 var(--font-sans, "Segoe UI", system-ui, -apple-system, sans-serif);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--color-background-primary, transparent);
+      color: var(--color-text-primary, CanvasText);
+    }
+    main {
+      margin: 8px;
+      padding: 10px;
+      border: 1px solid var(--color-border-secondary, color-mix(in srgb, currentColor 18%, transparent));
+      border-radius: 10px;
+      background: var(--color-background-primary, transparent);
+    }
+    #band-row, #project-group, #actions, #right-actions, #counts, #ci-row, #repairs, .toolbar, .chips {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    #band-row {
+      justify-content: space-between;
+      gap: 6px 10px;
+    }
+    #left-cluster {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      min-width: 0;
+    }
+    #project-group {
+      gap: 7px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    #swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      background: var(--project-color, GrayText);
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      line-height: 1;
+    }
+    #swatch.calm {
+      background: transparent;
+      color: var(--project-color, GrayText);
+      width: auto;
+      height: auto;
+    }
+    #project-btn {
+      padding: 3px 5px;
+      min-height: 26px;
+      min-width: 0;
+      font-weight: 600;
+      font-size: 0.96rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #project-btn.calm {
+      font-weight: 400;
+    }
+    #project-btn:disabled {
+      opacity: 1;
+      cursor: default;
+    }
+    #actions, #right-actions {
+      gap: 2px;
+    }
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 5px 6px;
+      min-width: 30px;
+      min-height: 30px;
+      max-width: 100%;
+      font: inherit;
+      color: inherit;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+    }
+    button:enabled:hover, button[aria-expanded="true"], button.active {
+      background: var(--color-background-secondary, color-mix(in srgb, currentColor 10%, transparent));
+    }
+    button:focus-visible {
+      outline: 2px solid var(--color-ring-primary, Highlight);
+      outline-offset: 0;
+    }
+    button:disabled {
+      opacity: 0.48;
+      cursor: default;
+    }
+    svg {
+      flex: none;
+      width: 18px;
+      height: 18px;
+    }
+    .badge {
+      font-size: 0.78rem;
+      line-height: 1;
+      font-weight: 600;
+      color: var(--color-text-secondary, color-mix(in srgb, currentColor 70%, transparent));
+    }
+    .badge.ok { color: var(--color-text-success, #2ea35e); }
+    .badge.new { color: var(--color-text-info, #3b82f6); }
+    #counts {
+      gap: 8px;
+      font-size: 0.88rem;
+    }
+    .count-btn {
+      min-width: auto;
+      min-height: 26px;
+      padding: 2px 5px;
+      gap: 3px;
+    }
+    .count-label {
+      color: var(--color-text-secondary, color-mix(in srgb, currentColor 68%, transparent));
+    }
+    .count-num {
+      font-weight: 600;
+    }
+    .count-num.unknown {
+      font-weight: 400;
+      color: var(--color-text-secondary, color-mix(in srgb, currentColor 55%, transparent));
+    }
+    #repairs, #picker-panel, #overview-panel, #ci-row {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--color-border-secondary, color-mix(in srgb, currentColor 14%, transparent));
+    }
+    #repairs {
+      gap: 4px;
+    }
+    #ci-row {
+      gap: 8px;
+      font-size: 0.85rem;
+    }
+    .ci-label {
+      font-weight: 600;
+      min-width: auto;
+      min-height: 24px;
+      padding: 2px 5px;
+      color: var(--color-text-secondary, color-mix(in srgb, currentColor 70%, transparent));
+    }
+    .ci-part { white-space: nowrap; }
+    .ci-gruen { color: var(--color-text-success, #2ea35e); }
+    .ci-rot { color: var(--color-text-danger, #e24b4a); font-weight: 600; }
+    .ci-laeuft { color: var(--color-text-warning, #ba7517); }
+    .ci-leise { color: var(--color-text-secondary, color-mix(in srgb, currentColor 60%, transparent)); }
+    #picker-swatches {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 4px;
+    }
+    .swatch-btn {
+      min-width: 30px;
+      min-height: 30px;
+      font-size: 1rem;
+    }
+    .swatch-btn.selected {
+      outline: 2px solid var(--color-ring-primary, currentColor);
+    }
+    #mode-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      font-size: 0.88rem;
+    }
+    .muted {
+      color: var(--color-text-secondary, color-mix(in srgb, currentColor 65%, transparent));
+    }
+    .toolbar {
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .chips {
+      gap: 8px;
+      font-size: 0.84rem;
+      margin-bottom: 8px;
+    }
+    .chip-err { color: var(--color-text-danger, #e24b4a); font-weight: 600; }
+    .chip-warn { color: var(--color-text-warning, #ba7517); font-weight: 600; }
+    .ov-section {
+      margin-top: 8px;
+    }
+    .ov-heading {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      justify-content: flex-start;
+      padding: 4px 6px;
+      min-height: 26px;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+    .ov-row {
+      display: flex;
+      gap: 8px;
+      padding: 5px 6px 5px 10px;
+      margin: 3px 0;
+      border-left: 3px solid transparent;
+      border-radius: 3px;
+    }
+    .ov-row.dringend { border-left-color: var(--color-border-danger, #e24b4a); }
+    .ov-row.dudran { border-left-color: var(--color-border-warning, #ba7517); }
+    .ov-body {
+      flex: 1;
+      min-width: 0;
+    }
+    .ov-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .ov-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .ov-title {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 240px;
+    }
+    .ov-sub {
+      font-size: 0.82rem;
+      margin-top: 2px;
+    }
+    .mini-btn {
+      min-height: 22px;
+      min-width: auto;
+      padding: 2px 6px;
+      font-size: 0.8rem;
+      color: var(--color-text-info, #3b82f6);
+    }
+    p {
+      margin: 6px 2px 0;
+      font-size: 0.86rem;
+      overflow-wrap: anywhere;
+    }
+    [hidden], p:empty { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <div id="band-row">
+      <div id="left-cluster">
+        <div id="project-group">
+          <span id="swatch" aria-hidden="true"></span>
+          <button type="button" id="project-btn" disabled>Projektfarben</button>
+        </div>
+        <div id="actions" role="group" aria-label="Prompt-Aktionen"></div>
+        <div id="counts" role="group" aria-label="Pull Requests und Issues">
+          <button type="button" id="prs-btn" class="count-btn" title="Offene Pull Requests öffnen">
+            <span class="count-label">PRs:</span>
+            <span id="prs-num" class="count-num unknown">?</span>
+            <span id="prs-new" class="badge new"></span>
+          </button>
+          <button type="button" id="issues-btn" class="count-btn" title="Offene Issues öffnen">
+            <span class="count-label">Issues:</span>
+            <span id="issues-num" class="count-num unknown">?</span>
+            <span id="issues-new" class="badge new"></span>
+          </button>
+        </div>
+      </div>
+      <div id="right-actions" role="group" aria-label="Ansicht und Einstellungen"></div>
+    </div>
+
+    <div id="repairs" role="group" aria-label="Reparaturaufträge" hidden></div>
+    <div id="ci-row" role="region" aria-label="CI-Status" hidden></div>
+
+    <section id="picker-panel" aria-label="Einstellungen" hidden>
+      <div class="toolbar">
+        <span class="muted" id="picker-title">Farbe wählen:</span>
+        <div style="display:flex; gap:4px;">
+          <button type="button" id="standard-btn" class="mini-btn">Automatisch</button>
+          <button type="button" id="recolor-all-btn" class="mini-btn">Alle Chats färben</button>
+          <button type="button" id="picker-close-btn" class="mini-btn muted">Schließen</button>
+        </div>
+      </div>
+      <div id="picker-swatches" role="group" aria-label="Projektfarben"></div>
+      <div id="mode-row">
+        <span class="muted">Modus:</span>
+        <div id="mode-buttons" style="display:flex; gap:4px; flex-wrap:wrap;"></div>
+        <span class="muted">benennt offene Chats um</span>
+      </div>
+    </section>
+
+    <section id="overview-panel" aria-label="Session-Übersicht" hidden>
+      <div class="toolbar">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <strong id="ov-mode-label">Nach Status</strong>
+          <button type="button" id="ov-toggle-view" class="mini-btn">nach Projekt</button>
+        </div>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <button type="button" id="ov-refresh" class="mini-btn">↻ aktualisieren</button>
+          <button type="button" id="ov-close" class="mini-btn muted">schließen</button>
+        </div>
+      </div>
+      <div id="ov-chips" class="chips"></div>
+      <div id="ov-content"></div>
+      <p id="ov-notes" class="muted"></p>
+    </section>
+
+    <p id="hint" class="muted" aria-hidden="true"></p>
+    <p id="status" role="status"></p>
+  </main>
+  <!-- script -->
+</body>
+</html>

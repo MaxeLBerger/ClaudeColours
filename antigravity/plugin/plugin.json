@@ -1,0 +1,15 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "projektfarben",
+  "displayName": "Projektfarben",
+  "version": "0.2.0",
+  "description": "Farbpunkte vor jedem Chat-Titel pro Projekt, Schlafmodus und das Projektfarben-Panel mit Ein-Klick-Aktionen, PRs/Issues, CI-Zeile, Dev-Server und Session-Übersicht.",
+  "logo": "assets/logo.svg",
+  "license": "MIT",
+  "repository": "https://github.com/MaxeLBerger/ClaudeColours",
+  "suggestedPrompts": [
+    "Öffne das Projektfarben-Panel für dieses Projekt",
+    "Zeige den Stand aller offenen Sessions nach Projekt",
+    "Färbe alle offenen Konversationen mit ihrer Projektfarbe ein"
+  ]
+}
