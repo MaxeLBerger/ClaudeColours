@@ -52,6 +52,7 @@ import {
   projectOf,
   readPicks,
   SAETZE,
+  SYMBOLE,
   readSeen,
   readStand,
   rememberStand,
@@ -989,7 +990,8 @@ test('every color set has unique names and marks, and an order that names them a
   // The mode switch shows each set by its own emoji, so none may be missing or shared.
   expect(new Set(SAETZE.map(s => s.emoji)).size).toBe(SAETZE.length)
   expect(SAETZE.every(s => s.emoji !== '')).toBe(true)
-  expect(SAETZE.map(modusLabel)).toEqual(['🎨 Bunt', '🌙 Dämmerung'])
+  expect(SAETZE.map(modusLabel)).toEqual(['🎨 Bunt', '🧩 Symbole', '🌙 Dämmerung'])
+  expect(satzOf('symbole')).toBe(SYMBOLE)
   expect(satzOf(undefined)).toBe(BUNT)
   expect(satzOf('daemmerung')).toBe(DAEMMERUNG)
   expect(findSatz('Dämmerung')).toBe(DAEMMERUNG)
@@ -1093,6 +1095,55 @@ test('sleep mode swaps every mark for a calm one, and bunt swaps them back', asy
   expect(desk.all.map(row => row.title)).toEqual(bright)
 })
 
+test('the symbols are plenty, one code each, and their band colors are all different', async () => {
+  expect(SYMBOLE.farben.length).toBeGreaterThanOrEqual(30)
+  expect(new Set(SYMBOLE.farben.map(f => f.hex)).size).toBe(SYMBOLE.farben.length)
+  // A variation selector would give one mark two spellings.
+  expect(SYMBOLE.farben.every(f => [...f.mark].length === 1)).toBe(true)
+  // The first ten a person gets are well apart in the band.
+  const labs = SYMBOLE.farben.slice(0, 10).map(f => oklab(f.hex))
+  let closest = Infinity
+  labs.forEach((x, i) => {
+    for (const y of labs.slice(i + 1)) {
+      closest = Math.min(closest, Math.hypot(...x.map((v, k) => (v - (y[k] ?? 0)) * 100)))
+    }
+  })
+  expect(closest).toBeGreaterThan(10)
+  expect(findFarbe('Blüte', SYMBOLE)?.mark).toBe('🌸')
+  expect(stripMark('🦊 🟦 Release notes')).toBe('Release notes')
+})
+
+test('the symbols replace the marks and keep the colored block in the band', async ($, on) => {
+  const self = { sessionId: 'local_self', title: 'Fix the login bug', cwd: ALPHA }
+  const desk = fakeDesktop(self, [{ sessionId: 'local_b', title: '🟩 Release notes', cwd: BETA }])
+  const clock = mock.clock(on)
+  mock.store(on)
+  on('mcp.call', desk.hook)
+  on('command.register', () => ({ value: { command: 'projektfarbe' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.cwd', () => ({ value: self.cwd }))
+
+  await $.session.start({ cwd: self.cwd, surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  const bright = desk.all.map(row => row.title)
+
+  const switched = await $.command.run({ ...RUN, args: 'symbole' })
+  expect(switched.text).toContain('Modus „Symbole“ an; 2 Session(s) umbenannt')
+  expect(desk.all.map(row => row.title)).toEqual(['🍀 Fix the login bug', '🌊 Release notes'])
+  expect((await $.command.run({ ...RUN, args: '' })).text).not.toContain('Schlafmodus (')
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const texts = await ui.findAll({ type: 'Text' })
+  expect(texts.some(text => text.props.backgroundColor === SYMBOLE.farben[0]?.hex)).toBe(true)
+  await ui.press({ key: 'einstellungen' })
+  await ui.press({ key: 'farbe-fuchs' })
+  expect(self.title).toBe('🦊 Fix the login bug')
+  await ui.unmount()
+
+  await $.command.run({ ...RUN, args: 'bunt' })
+  expect(desk.all.map(row => row.title)).toEqual(bright)
+})
+
 test('sleep mode survives a restart, and an unknown sleep set is refused', async ($, on) => {
   const self = { sessionId: 'local_self', title: 'Another one', cwd: ALPHA }
   const desk = fakeDesktop(self, [])
@@ -1138,13 +1189,13 @@ test('the color picker switches between the bright colors and sleep mode', async
 
   // The switch sits in the color picker.
   await ui.press({ key: 'einstellungen' })
-  expect(await modes()).toEqual(['an: 🎨 Bunt', 'aus: 🌙 Dämmerung'])
+  expect(await modes()).toEqual(['an: 🎨 Bunt', 'aus: 🧩 Symbole', 'aus: 🌙 Dämmerung'])
 
   await ui.press({ key: 'modus-daemmerung' })
   expect(desk.all.map(row => row.title)).toEqual(['⬤ Fix the login bug', '⬤ Write the docs'])
   // The switch closed the picker; opened again it shows the new mode, and its colors.
   await ui.press({ key: 'einstellungen' })
-  expect(await modes()).toEqual(['aus: 🎨 Bunt', 'an: 🌙 Dämmerung'])
+  expect(await modes()).toEqual(['aus: 🎨 Bunt', 'aus: 🧩 Symbole', 'an: 🌙 Dämmerung'])
   expect(await ui.find({ key: 'farbe-moos' })).toBeDefined()
 
   // The mode in use asks for nothing: no title is renamed again.

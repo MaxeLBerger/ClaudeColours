@@ -18,7 +18,10 @@ export type Satz = {
   farben: readonly Farbe[]
   /** The order a new project is handed a color in (names from `farben`). */
   reihenfolge: readonly string[]
-  /** Marks are plain text, not emoji: one only counts when a space or the end follows it. */
+  /**
+   * Marks are plain text, not emoji: one only counts when a space or the end follows it, and the band
+   * draws the mark itself in the set's color instead of a colored block.
+   */
   strikt: boolean
 }
 
@@ -69,6 +72,50 @@ const DAEMMERUNG_FARBEN: readonly Farbe[] = [
   { name: 'mauve', mark: '✚', hex: '#9d7a8d' },
 ]
 
+/**
+ * Symbols instead of plain dots: the drawing tells the projects apart, the hex (close to the symbol's own
+ * color) is the band's. The order starts with ten far apart hues. No mark needs a variation selector, which
+ * would make two spellings of one mark.
+ */
+const SYMBOL_FARBEN: readonly Farbe[] = [
+  { name: 'klee', mark: '🍀', hex: '#22c55e' },
+  { name: 'welle', mark: '🌊', hex: '#0ea5e9' },
+  { name: 'feuer', mark: '🔥', hex: '#f97316' },
+  { name: 'bluete', mark: '🌸', hex: '#f472b6' },
+  { name: 'zitrone', mark: '🍋', hex: '#facc15' },
+  { name: 'traube', mark: '🍇', hex: '#8b5cf6' },
+  { name: 'kirsche', mark: '🍒', hex: '#dc2626' },
+  { name: 'eis', mark: '🧊', hex: '#7dd3fc' },
+  { name: 'kokos', mark: '🥥', hex: '#8b5e3c' },
+  { name: 'fels', mark: '🪨', hex: '#6b7280' },
+  { name: 'diamant', mark: '💎', hex: '#22d3ee' },
+  { name: 'kiwi', mark: '🥝', hex: '#a3e635' },
+  { name: 'falter', mark: '🦋', hex: '#2563eb' },
+  { name: 'einhorn', mark: '🦄', hex: '#e879f9' },
+  { name: 'fuchs', mark: '🦊', hex: '#ea580c' },
+  { name: 'schildkroete', mark: '🐢', hex: '#10b981' },
+  { name: 'biene', mark: '🐝', hex: '#eab308' },
+  { name: 'krake', mark: '🐙', hex: '#e0567a' },
+  { name: 'kaktus', mark: '🌵', hex: '#15803d' },
+  { name: 'wal', mark: '🐳', hex: '#60a5fa' },
+  { name: 'planet', mark: '🪐', hex: '#d97706' },
+  { name: 'kugel', mark: '🔮', hex: '#a855f7' },
+  { name: 'krabbe', mark: '🦀', hex: '#f87171' },
+  { name: 'panda', mark: '🐼', hex: '#a1a1aa' },
+  { name: 'karotte', mark: '🥕', hex: '#fb923c' },
+  { name: 'frosch', mark: '🐸', hex: '#4ade80' },
+  { name: 'heidelbeere', mark: '🫐', hex: '#4f46e5' },
+  { name: 'rose', mark: '🌹', hex: '#be123c' },
+  { name: 'stern', mark: '⭐', hex: '#fde047' },
+  { name: 'avocado', mark: '🥑', hex: '#84a83a' },
+  { name: 'aubergine', mark: '🍆', hex: '#6d28d9' },
+  { name: 'eule', mark: '🦉', hex: '#92400e' },
+  { name: 'pinguin', mark: '🐧', hex: '#475569' },
+  { name: 'sonnenblume', mark: '🌻', hex: '#ca8a04' },
+  { name: 'pilz', mark: '🍄', hex: '#ef4444' },
+  { name: 'ahorn', mark: '🍁', hex: '#c2410c' },
+]
+
 export const BUNT: Satz = {
   id: 'bunt',
   label: 'bunt',
@@ -89,7 +136,17 @@ export const DAEMMERUNG: Satz = {
   strikt: true,
 }
 
-export const SAETZE: readonly Satz[] = [BUNT, DAEMMERUNG]
+export const SYMBOLE: Satz = {
+  id: 'symbole',
+  label: 'Symbole',
+  emoji: '🧩',
+  storeKey: 'farben-symbole',
+  farben: SYMBOL_FARBEN,
+  reihenfolge: SYMBOL_FARBEN.map(f => f.name),
+  strikt: false,
+}
+
+export const SAETZE: readonly Satz[] = [BUNT, SYMBOLE, DAEMMERUNG]
 /** The sets sleep mode can use; the first is what `/projektfarbe schlaf` picks. */
 export const SCHLAFSAETZE: readonly Satz[] = [DAEMMERUNG]
 

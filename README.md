@@ -70,7 +70,8 @@ Jeder Knopf schickt der Session eine Bitte, die du sonst selbst tippen würdest,
   Den PR nimmt der Mod zuerst von der App, die ihn der Session selbst zuordnet. `gh pr list` liefert dazu CI, Review und Entwurf und findet den PR über den Branch, wenn die App keinen kennt. Pro Repository sind das zwei Abfragen: die offenen PRs mit ihren Checks und alle PRs nur mit Nummer, Stand und Branch, damit GitHub die teuren Checks nur für die offenen liefern muss. Bei mehreren PRs auf einem Branch zählt der neueste. Jede Session merkt sich dafür nach jeder eigenen Antwort, wie sie endete (Antwort, abgebrochen, Fehler).
 - **Übersicht als Seitenpanel (`/projektfarbe übersicht`, auch `uebersicht`, oder der Knopf `Übersicht ☰` im Band):** dieselben Daten wie `/projektfarbe status`, rechts neben dem Chat. Standardmäßig nach Status in fünf Bereichen: **⚠ Braucht dich: Problem** (rot; abgebrochen, Fehler, PR mit roter CI oder gewünschten Änderungen), **💬 Du bist dran: Claude wartet** (gelb; die Session steht, Claude ist mit seiner Antwort fertig), **🔀 PR wartet auf Review oder Merge**, **▶ Läuft, nichts zu tun** und **🧹 Aufräumen** (gemergte oder geschlossene PRs, ruhende Sessions); leere Bereiche fehlen. Die beiden ersten sind das, was deine Hilfe braucht, und stehen oben; die Zusammenfassung zählt sie als „dringend“ und „warten auf dich“. Jede Session hat zwei Zeilen und links eine Leiste in der Farbe ihres Bereichs (rot, gelb): oben Zeichen, Projektfarbe, Name und Projekt, rechts die Knöpfe `öffnen ↗` (öffnet die Session in der App) und `archivieren`; darunter der Stand in seiner Farbe (rot Problem, gelb du bist dran, grün läuft, violett gemergt) und das Alter. Ein Klick auf das Dreieck vor einer Überschrift klappt den Bereich zu oder auf; „Läuft, nichts zu tun“ ist zu Beginn zugeklappt. Oben stehen die Knöpfe (die Ansicht steht fett daneben) und die Zusammenfassung als farbige Zählmarken, etwa „12 Sessions · 2 dringend · 3 warten auf dich · 4 mit offenem PR · 2 ruhen“. Der Knopf `nach Projekt` gruppiert stattdessen je Projekt (Kopfzeile mit Farbblock, Emoji, Name, Anzahl; Projekte mit Dringendem zuerst). Weitere Knöpfe: `aktualisieren`, `schließen` und bei 💤 ruht sowie ✓ / ✖ (PR gemerged oder geschlossen) `archivieren`: Die App fragt dich dann selbst; sagst du nein, bleibt die Zeile und eine Meldung sagt es. Die Session, in der das Panel läuft, lässt sich nicht archivieren. Das Panel lädt beim Öffnen, per Knopf und, solange es offen ist, nach einer Antwort höchstens einmal pro Minute neu; `gh` fragt es dabei höchstens alle 5 Minuten pro Repository, nur `aktualisieren` fragt sofort. Im Schlafmodus steht in der Projekt-Kopfzeile nur die Form, denn sie ist dort schon der Farbblock. Wo kein Panel Platz hat (Terminal), druckt der Befehl stattdessen den Text von `/projektfarbe status`.
 - **Schlafmodus:** `/projektfarbe schlaf` ersetzt die bunten Punkte durch ruhige Formen und das Band durch gedämpfte Farben. `/projektfarbe bunt` stellt alles zurück.
-- **Wechsel in der Farbwahl:** Unter den Farben der Einstellungen (Zahnrad) steht, mit etwas Abstand, die Zeile „Modus“: ein Emoji und der Name je Modus (`🎨 Bunt`, `🌙 Dämmerung`). Der aktive Modus ist fett, die anderen sind gedimmt; jeder weitere Modus bekommt ein eigenes Emoji und reiht sich in die Zeile ein. Ein Klick auf den anderen Modus schaltet um und benennt alle offenen Sessions um; ein Klick auf den aktiven Modus tut nichts.
+- **Symbole:** `/projektfarbe symbole` nimmt 36 Symbole wie 🍀 🌊 🦊 statt der bunten Punkte. `/projektfarbe bunt` stellt alles zurück.
+- **Wechsel in der Farbwahl:** Unter den Farben der Einstellungen (Zahnrad) steht, mit etwas Abstand, die Zeile „Modus“: ein Emoji und der Name je Modus (`🎨 Bunt`, `🧩 Symbole`, `🌙 Dämmerung`). Der aktive Modus ist fett, die anderen sind gedimmt; jeder weitere Modus bekommt ein eigenes Emoji und reiht sich in die Zeile ein. Ein Klick auf einen anderen Modus schaltet um und benennt alle offenen Sessions um; ein Klick auf den aktiven Modus tut nichts.
 
 Als Projekt zählt der Ordner, in dem die Session läuft; ein Worktree unter `.claude/worktrees/` zählt zu seinem Repository.
 
@@ -108,12 +109,34 @@ Sessions, die schon laufen, laden den Mod bei ihrem nächsten Start.
 | `/projektfarbe breite` | zeigt, wie viele Zellen das Band hat, in welchem Layout es gezeichnet wird (`icons`, `dicht`, `minimal`, `zwei`) und wie viele Zellen die Layouts in einer Zeile brauchen; ist das Band ausgeblendet, sagt der Befehl das und nennt `/projektfarbe band` zum Einblenden |
 | `/projektfarbe dev` | zeigt, welche Dev-Server laufen: aus diesem Ordner, aus einem anderen Ordner des Repositorys, und welche Ports sonst lauschen |
 | `/projektfarbe prompts` | gibt die Prompts hinter den Band-Knöpfen (Fable fragen, Opus-Meinung, Review + PR, Stack neu bauen, Dev-Server starten und die drei Reparieren-Einträge) als Text aus, mit je einer Zeile, was der Knopf tut, und den Punkten, die ein Review prüft; dieselbe Ausgabe steht in `docs/PROMPTS.md`, eine lesbare Seite dazu in `docs/prompts.html` |
+| `/projektfarbe symbole` | schaltet auf Symbole um und benennt alle offenen Sessions um |
 | `/projektfarbe schlaf` | schaltet den Schlafmodus ein und benennt alle offenen Sessions um |
 | `/projektfarbe bunt` | schaltet zurück zu den bunten Farben und benennt alle offenen Sessions um |
 
-Im Schlafmodus gelten die Namen des Schlafmodus (`/projektfarbe moos`), im bunten Modus die bunten.
+Es gelten immer die Namen des aktiven Modus: im Schlafmodus etwa `/projektfarbe moos`, bei den Symbolen `/projektfarbe fuchs`, im bunten Modus die bunten.
 
 18 Farben: 🟦 🟩 🟧 🟪 🟥 🟨 🟫 ⬛ ⬜ und 🔵 🟢 🟠 🟣 🔴 🟡 🟤 ⚫ ⚪.
+
+## Symbole
+
+Der Modus „Symbole“ (`/projektfarbe symbole` oder `🧩 Symbole` in der Farbwahl) setzt statt der Quadrate und Kreise 36 Symbole vor die Session-Namen, jedes mit einer eigenen Farbe für den Block im Band:
+
+| Symbol | Name | Symbol | Name | Symbol | Name |
+|---|---|---|---|---|---|
+| 🍀 | `klee` | 🌊 | `welle` | 🔥 | `feuer` |
+| 🌸 | `bluete` | 🍋 | `zitrone` | 🍇 | `traube` |
+| 🍒 | `kirsche` | 🧊 | `eis` | 🥥 | `kokos` |
+| 🪨 | `fels` | 💎 | `diamant` | 🥝 | `kiwi` |
+| 🦋 | `falter` | 🦄 | `einhorn` | 🦊 | `fuchs` |
+| 🐢 | `schildkroete` | 🐝 | `biene` | 🐙 | `krake` |
+| 🌵 | `kaktus` | 🐳 | `wal` | 🪐 | `planet` |
+| 🔮 | `kugel` | 🦀 | `krabbe` | 🐼 | `panda` |
+| 🥕 | `karotte` | 🐸 | `frosch` | 🫐 | `heidelbeere` |
+| 🌹 | `rose` | ⭐ | `stern` | 🥑 | `avocado` |
+| 🍆 | `aubergine` | 🦉 | `eule` | 🐧 | `pinguin` |
+| 🌻 | `sonnenblume` | 🍄 | `pilz` | 🍁 | `ahorn` |
+
+Jedes Projekt merkt sich sein Symbol getrennt von seiner bunten Farbe und seiner Schlafform. `/projektfarbe bunt` stellt die bunten Farben zurück.
 
 ## Schlafmodus
 
@@ -133,7 +156,7 @@ Der Schlafmodus nimmt den Farben die Reizwirkung, ohne die Projekte schwerer unt
 
 ## Wie die Farben vergeben werden
 
-- Ein neues Projekt bekommt die nächste Farbe, die noch kein anderes Projekt hat (erst die hellen Quadrate, dann die hellen Kreise, dann der Rest). Sind alle 18 vergeben (im Schlafmodus alle 10), entscheidet der Projektname.
+- Ein neues Projekt bekommt die nächste Farbe, die noch kein anderes Projekt hat (erst die hellen Quadrate, dann die hellen Kreise, dann der Rest). Sind alle 18 vergeben (bei den Symbolen alle 36, im Schlafmodus alle 10), entscheidet der Projektname.
 - Beim ersten Start übernimmt der Mod die Farbpunkte, die schon in der Seitenleiste stehen: Pro Projekt gilt der Punkt, den die meisten seiner Sessions tragen.
 - Deine Farben speichert der Mod lokal in seinem eigenen Speicher unter deinem Claude-Code-Konfigurationsordner. Der Mod selbst spricht nur mit den lokalen Session-Werkzeugen der Desktop-App und startet `gh`; nur `gh` redet dabei mit GitHub, mit deiner eigenen Anmeldung.
 
@@ -158,7 +181,8 @@ Der Schlafmodus nimmt den Farben die Reizwirkung, ohne die Projekte schwerer unt
 - Der Prozentwert ist der von Claude Code gemeldete Füllstand des Fensters; er kann von der Zahl in `/context` leicht abweichen.
 - Hast du einen Session-Namen selbst vergeben, fragt die App einmal nach, bevor der Mod den Farbpunkt davorsetzt. Sagst du nein, fragt sie für diesen Namen nicht wieder.
 - Sortierst du die Seitenleiste nach Namen, ordnet sie nach Farbe (im Schlafmodus nach Form).
-- Das Umschalten zwischen bunt und Schlafmodus benennt alle offenen Sessions um; bei Namen, die du selbst vergeben hast, fragt die App wieder nach.
+- Beginnt ein Session-Name schon mit einem der Symbole (etwa „🔥 Hotfix“), hält der Mod es für seine Marke und ersetzt es, in jedem Modus.
+- Das Umschalten zwischen den Modi benennt alle offenen Sessions um; bei Namen, die du selbst vergeben hast, fragt die App wieder nach.
 - Im Schlafmodus gibt es 10 Plätze statt 18, weil sich gedämpfte Farben weniger weit voneinander entfernen lassen. Mit mehr Projekten wiederholen sich Formen und Farben.
 - Die Bandfarben des Schlafmodus sind für dunkle Terminal-Hintergründe gewählt; auf hellem Grund wirken sie blass.
 - Die CI-Anzeige kennt nur den gepushten Stand mit Upstream (`git push -u`); ein Branch ohne Upstream oder ein Repository, dessen CI nur auf PRs läuft und noch keinen hat, zeigt `CI: -`. Ihre Prozentzahl ist eine Vorhersage aus dem letzten grünen Lauf: Haben sich die Tests seither stark verändert, weicht sie ab, und ein Job, der scheitert, endet früher als sein Vergleich. Welche Tests rot sind, zeigt sie nicht, nur welcher Job; das steht hinter dem Klick. Ein Job, der nie grün war, hat keine Prozentzahl.
