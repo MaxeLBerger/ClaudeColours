@@ -1,0 +1,79 @@
+name: Neue Claude-Code-Version
+
+# Runs the tests of main with the newest Claude Code every day. A new version has broken them before
+# without any change here (#39). A red run opens one issue, or comments on the open one when the
+# version is another; pull requests stay on the pinned version and are not blocked by it.
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/claude-code-neu.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: claude-code-neu-${{ github.ref }}
+
+jobs:
+  test:
+    name: Tests mit neuester Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      ergebnis: ${{ steps.test.outcome }}
+    env:
+      DISABLE_AUTOUPDATER: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install the newest Claude Code
+        id: version
+        run: |
+          npm install -g @anthropic-ai/claude-code@latest
+          echo "version=$(claude --version | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Validate and test
+        id: test
+        run: |
+          claude --version
+          claude plugin validate .
+          claude plugin test .
+
+  melden:
+    name: Issue anlegen
+    needs: test
+    # Only when the tests themselves failed, not when npm or the checkout did.
+    if: ${{ failure() && needs.test.outputs.ergebnis == 'failure' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.test.outputs.version }}
+      LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - run: |
+          titel='Tests mit der neuesten Claude-Code-Version reparieren'
+          text="Validierung oder Tests auf \`main\` schlagen mit Claude Code $VERSION fehl: $LAUF
+
+          **Reproduktion:** \`npm install -g @anthropic-ai/claude-code@$VERSION\`, dann \`claude plugin validate .\` und \`claude plugin test .\`
+
+          **Akzeptanzkriterien**
+          - [ ] Ursache benannt
+          - [ ] Validierung und Tests sind mit $VERSION grün
+          - [ ] \`.github/claude-code-version\` steht auf $VERSION"
+          nummer=$(gh issue list --state open --limit 200 --json number,title \
+            --jq "[.[] | select(.title == \"$titel\") | .number][0] // empty")
+          if [ -z "$nummer" ]; then
+            gh issue create --title "$titel" --body "$text" --label bug
+          elif ! gh issue view "$nummer" --json body,comments --jq '.body, .comments[].body' | grep -qF "Claude Code $VERSION "; then
+            gh issue comment "$nummer" --body "$text"
+          fi

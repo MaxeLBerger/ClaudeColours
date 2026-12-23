@@ -17,6 +17,13 @@ claude plugin test .       # run hooks/*.test.tsx
 
 There is no `package.json`, build step or linter. The plugin runtime loads the TypeScript/TSX directly; `claude-code` (and `claude-code/testing` in tests) are provided by the runtime, not installed.
 
+The tests depend on the Claude Code version: 2.1.289 fails most of them (it refuses a Button with a `Text` child), and 2.1.337 drew fragments differently than before. The version they are known to pass with stands in `.github/claude-code-version`; look at `claude --version` before looking into red tests. The desktop app brings its own CLI, often a newer one than the terminal's.
+
+CI (`.github/workflows/`):
+
+- `ci.yml` runs both commands on every pull request and on `main`, on Linux and Windows, with that pinned version. No login is needed.
+- `claude-code-neu.yml` runs them daily with the newest Claude Code and opens an issue when that breaks them (or comments on the open one). Pull requests are not blocked by it. Once the tests pass with the newer version, raise the pin in a pull request.
+
 ## Architecture
 
 - `hooks/hooks.json` lists the module entry, `hooks/register.tsx`, which exports `register` and wires these engine events:

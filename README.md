@@ -195,6 +195,8 @@ claude plugin validate .
 claude plugin test .
 ```
 
+Beides läuft auch in GitHub Actions bei jedem Pull Request und auf `main`, unter Linux und Windows, mit der Claude-Code-Version aus `.github/claude-code-version`. Ein täglicher Lauf prüft zusätzlich die neueste Version und legt ein Issue an, wenn sie die Tests bricht. Mit einer deutlich älteren Version (etwa 2.1.289) sind viele Tests rot, ohne dass am Mod etwas falsch ist.
+
 ## Lizenz
 
 MIT, siehe [LICENSE](LICENSE).
