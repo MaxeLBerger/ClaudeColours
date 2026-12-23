@@ -2690,7 +2690,8 @@ test('with a Bramble build the name, PRs and Issues open their pages in the newe
     value: ['neu', 'ohne-build'].map(name => ({ name, kind: 'dir', size: 0, mtimeMs: 0, isLink: false })),
   }))
   on('fs.stat', (_, e) => {
-    const mtimeMs = builds[e.path]
+    // On Linux the engine takes a Windows path for a relative one and puts the working directory before it.
+    const mtimeMs = Object.entries(builds).find(([path]) => e.path.endsWith(path))?.[1]
     if (mtimeMs === undefined) {
       throw new Error('ENOENT')
     }
