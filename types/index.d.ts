@@ -30,7 +30,8 @@ export type ProjektfarbenView = {
   /** How many open issues are newer than the highest one the person has seen. */
   newIssues: number
   /**
-   * The repository's web address, read by `gh repo view` once per folder; the project's color and
+   * The repository's web address, read by `gh repo view` (for a repository on git32 from
+   * `git remote -v`) once per folder; the project's color and
    * name link to it. A Link, not a Button: the desktop draws a Button natively, without the colors.
    */
   repoUrl: string | null

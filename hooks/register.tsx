@@ -55,8 +55,10 @@ import {
   frageOf,
   findFarbe,
   findSatz,
+  forgejoUrl,
   ghNumbers,
   ghPrs,
+  isForgejo,
   CELL_PX,
   ICON_BOX,
   ICON_GAP,
@@ -546,8 +548,25 @@ async function readOpen($: Engine, art: Art): Promise<{ numbers: number[] | null
   }
 }
 
-/** The web address of the session's repository, from `gh`; null when it cannot tell. */
+/**
+ * The web address of the session's repository: from `gh`, else, since `gh` only knows GitHub, from a
+ * remote on git32; null when neither can tell.
+ */
 async function readRepoUrl($: Engine): Promise<string | null> {
+  return (await readGithubUrl($)) ?? (await readForgejoUrl($))
+}
+
+async function readForgejoUrl($: Engine): Promise<string | null> {
+  try {
+    const { exitCode, stdout } = await $.process.run(['git', 'remote', '-v'], { timeoutMs: 10_000 })
+
+    return exitCode === 0 ? forgejoUrl(stdout) : null
+  } catch {
+    return null
+  }
+}
+
+async function readGithubUrl($: Engine): Promise<string | null> {
   try {
     const { exitCode, stdout } = await $.process.run(
       ['gh', 'repo', 'view', '--json', 'url', '--jq', '.url'],
@@ -631,6 +650,12 @@ async function openRepo($: Engine, url: string, was = 'Das Repository'): Promise
 async function openList($: Engine, art: Art): Promise<void> {
   const what = art === 'pr' ? 'PR-Liste' : 'Issue-Liste'
   const { repoUrl } = await read($, view)
+  // `gh` can neither open nor count the lists of a repository on git32: only the page is opened.
+  if (repoUrl !== null && isForgejo(repoUrl)) {
+    await openRepo($, `${repoUrl}/${art === 'pr' ? 'pulls' : 'issues'}`, `Die ${what}`)
+
+    return
+  }
   // In Bramble when there is a build and the address is known; else gh opens the default browser.
   const isInBramble = repoUrl !== null && (await openInBramble($, `${repoUrl}/${art === 'pr' ? 'pulls' : 'issues'}`))
   if (!isInBramble) {

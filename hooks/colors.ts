@@ -2633,6 +2633,32 @@ export function neuesterBuild(builds: readonly { path: string; mtimeMs: number }
   )?.path ?? null
 }
 
+/** The Forgejo servers whose repositories the band links to; their pages are named as on GitHub (`/pulls`, `/issues`, `/actions`). */
+const FORGEJO_HOSTS = ['git32.com']
+
+/**
+ * The web address of a repository on one of the `FORGEJO_HOSTS`, from the output of `git remote -v`:
+ * `origin` first, else the first remote there; null without one. Only host and path are taken over,
+ * so a login or token written into a remote never reaches the link.
+ */
+export function forgejoUrl(remotes: string): string | null {
+  const found = remotes.split(/\r?\n/).flatMap(line => {
+    const [name, remote] = line.trim().split(/\s+/)
+    const parts =
+      /^(?:https?|ssh):\/\/(?:[^/@]*@)?([^/:@]+)(?::\d+)?\/(.+)$/i.exec(remote ?? '') ??
+      /^(?:[^/@:]+@)?([^/:@]+):(?!\/\/)(.+)$/.exec(remote ?? '')
+    const host = parts?.[1]?.toLowerCase() ?? ''
+    const path = (parts?.[2] ?? '').replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '')
+
+    return FORGEJO_HOSTS.includes(host) && /^[\w.-]+\/[\w.-]+$/.test(path) ? [{ name, url: `https://${host}/${path}` }] : []
+  })
+
+  return (found.find(one => one.name === 'origin') ?? found[0])?.url ?? null
+}
+
+/** Whether an address the band links to lies on one of the `FORGEJO_HOSTS`, which `gh` cannot open. */
+export const isForgejo = (url: string): boolean => FORGEJO_HOSTS.some(host => url.startsWith(`https://${host}/`))
+
 /**
  * How to start Bramble on one address and leave it running: `Start-Process` detaches it from the call,
  * which would otherwise wait for the window to close. The path goes in a variable, not in the command,
