@@ -1805,27 +1805,26 @@ export const register: Register = on => {
       return (
         <Box key={`${def.key}-feld`} width={width} justifyContent="center" alignItems="center">
           {hasSvg && Svg !== null && def.svg !== undefined ? (
-            <>
-              <Box alignItems="center">
-                <Svg
-                  source={def.svg.source}
-                  alt={def.svg.alt}
-                  width={ICON_BOX * CELL_PX}
-                  height={def.svg.height ?? ICON_SVG_SIZE}
-                />
-                {badge}
-              </Box>
-              {/* As wide as the field and centered, so the Button's hover patch sits on the icon: its blanks
-                  are narrower than the field's cells, and left-aligned the patch slid off to one side. */}
-              <Box position="absolute" top={0} left={0} width={width} justifyContent="center">
-                {button}
-              </Box>
-            </>
+            <Box alignItems="center">
+              <Svg
+                source={def.svg.source}
+                alt={def.svg.alt}
+                width={ICON_BOX * CELL_PX}
+                height={def.svg.height ?? ICON_SVG_SIZE}
+              />
+              {badge}
+            </Box>
           ) : (
-            <>
+            button
+          )}
+          {/* As wide as the field and centered, so the Button's hover patch sits on the icon: its blanks
+              are narrower than the field's cells, and left-aligned the patch slid off to one side. */}
+          {hasSvg ? (
+            <Box position="absolute" top={0} left={0} width={width} justifyContent="center">
               {button}
-              {def.key === 'kontext' ? null : badge}
-            </>
+            </Box>
+          ) : def.key === 'kontext' ? null : (
+            badge
           )}
           {/* What the icon does, as a card in the band's own row (a card is clipped to the band), shown while
               the pointer is over the field; the surface does it, no hook runs. The left group opens it to
@@ -1909,6 +1908,8 @@ export const register: Register = on => {
       )
     const prs = count('pr', 'PRs:', openPrs, state.newPrs)
     const issues = count('issue', 'Issues:', openIssues, state.newIssues)
+    // Never a fragment in the band: the runtime turns it into a Box that stacks its children, which put
+    // `PRs:` above `Issues:`. What stands side by side stands in a Box of its own.
     const ci = state.ci ?? null
     // The CI, always beside `Issues:` and built like the counts: the word (a Button that opens the pull
     // request's checks, else the run, else the repository's Actions) and one short reading in its tone.
@@ -1956,10 +1957,10 @@ export const register: Register = on => {
             <Box columnGap={1}>
               {project}
               {repairEntries ?? (
-                <>
+                <Box key="zahlen" columnGap={1}>
                   {prs}
                   {issues}
-                </>
+                </Box>
               )}
               {isCiOben ? ciFeld : null}
             </Box>
@@ -1987,10 +1988,10 @@ export const register: Register = on => {
           {project}
           <Box columnGap={ICON_GAP}>{sessionActions}</Box>
           {repairEntries ?? (
-            <>
+            <Box key="zahlen" columnGap={form.gap}>
               {prs}
               {issues}
-            </>
+            </Box>
           )}
           {ciFeld}
         </Box>

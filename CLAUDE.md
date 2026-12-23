@@ -82,7 +82,7 @@ These keys hold existing users' data: renaming them or changing their format nee
 - `mock.clock(on)` with `clock.settle()` / `clock.advance(ms)` for the background work and the 20 s retry;
 - `mock.store(on, initial?)` for the persistent store;
 - stubs for `command.register`, `session.start`, `session.cwd`, `session.compact` and `turn.complete`;
-- the file's own `test` wrapper, which answers the dev servers' reading of the listening ports from `listening` (empty unless a test fills it) in front of a test's own `process.run` stub, and fails every other call of a test without a stub, so no test runs the real PowerShell call, `git` or `gh`. The runtime may draw a Box of its own around the hook's tree, so a test finds the band's rows with `bandRows`, not as the first Box.
+- the file's own `test` wrapper, which answers the dev servers' reading of the listening ports from `listening` (empty unless a test fills it) in front of a test's own `process.run` stub, and fails every other call of a test without a stub, so no test runs the real PowerShell call, `git` or `gh`. The runtime may draw a Box of its own around the hook's tree, so a fragment (`<>…</>`) in the band stacks what should stand side by side: use a Box with `columnGap`; and a test finds the band's rows with `bandRows`, not as the first Box.
 
 Every session reads its pushed head (`git rev-parse @{u}`) for the CI, so a test that counts `$.process.run` calls leaves out the CI's own (`isCiCall`: `git`, `gh api`). `ciSession` drives it against a fake `gh`: the GraphQL answer, the baseline run, its jobs and its log.
 

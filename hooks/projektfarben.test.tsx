@@ -1543,7 +1543,7 @@ async function startBand($: Tested, on: Parameters<typeof mock.store>[0], cwd: s
 
 /**
  * The band's own rows, one or two. Not simply the first Box: the runtime may draw a Box of its own around
- * the hook's tree (Claude Code 2.1.337 does, as soon as another `ui.render` hook is there).
+ * the hook's tree (seen with Claude Code 2.1.337).
  */
 async function bandRows(ui: Awaited<ReturnType<Tested['ui']['mount']>>) {
   return (await ui.findAll({ type: 'Box' })).filter(box => box.props.justifyContent === 'space-between')
@@ -3721,6 +3721,23 @@ test('a head without runs is asked once; one pushed while the session watches wa
   await clock.settle()
   expect(graphql.length).toBeLessThanOrEqual(asked + 2)
   expect(await ciOf($)).toMatchObject({ stand: 'CI: -', karte: 'CI: kein Lauf für den gepushten Stand' })
+})
+
+test('PRs, Issues and CI stand side by side: no Box of the band stacks them', async ($, on) => {
+  await startBand($, on, `${BETA}\\.claude\\worktrees\\a`)
+
+  for (const bodyColumns of [120, 70, 60]) {
+    const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface: 'desktop' })
+    const boxes = await ui.findAll({ type: 'Box' })
+    await ui.unmount()
+    // The runtime turns a fragment into a Box that stacks its children (seen with Claude Code 2.1.337): the
+    // counts stood one above the other. Only a Box around whole rows (with the name in it) may be a column.
+    const stacks = boxes.filter(box => box.props.flexDirection === 'column' && !box.text.includes('Beta'))
+    expect(stacks.map(box => box.text), String(bodyColumns)).toEqual([])
+    const reihe = boxes.find(box => box.key === 'zahlen')
+    expect(reihe?.text).toMatch(/PRs:.*Issues:/)
+    expect(reihe?.props.flexDirection).toBeUndefined()
+  }
 })
 
 test('the CI stands right after the issues, stays while the repair entries are open, and moves down only where the first row is full', async ($, on) => {
