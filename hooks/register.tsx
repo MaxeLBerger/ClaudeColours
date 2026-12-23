@@ -14,10 +14,12 @@ import {
   CI_QUERY,
   ciAnzeige,
   ciCommitOf,
-  ciForm,
   ciKurve,
-  ciTeile,
+  ciHint,
+  ciObenInZwei,
+  ciStand,
   ciText,
+  ciZellen,
   ghJobVorlage,
   ghLaeufe,
   vorlageKey,
@@ -56,21 +58,16 @@ import {
   ICON_BOX,
   ICON_GAP,
   ICON_SVG,
-  MERGE_EXTRA,
-  mergePrompt,
   ICON_SVG_SIZE,
   kontextHint,
   kontextIcon,
   kontextZellen,
   tokenLabel,
-  raised,
   learnPicks,
   markSeen,
-  handoffPrompt,
   fablePrompt,
   meinungPrompt,
   promptsMarkdown,
-  pruefenPrompt,
   stackPrompt,
   repairRepoPrompt,
   repairUiPrompt,
@@ -112,7 +109,6 @@ import {
   type CiCommit,
   type CiJob,
   type CiTon,
-  type CiForm,
   type CiVorlage,
   type Farbe,
   type GhPr,
@@ -1021,9 +1017,9 @@ async function switchSatz($: Engine, satz: Satz): Promise<string> {
 }
 
 /** At the session's start: learn the sidebar's colors once, draw the band, mark the title. */
-// The CI row: the checks of the pushed head (`@{u}`), read from outside through gh, so the runs
+// The band's CI: the checks of the pushed head (`@{u}`), read from outside through gh, so the runs
 // themselves do not change. Nothing is asked while nothing runs but the local head, once a minute.
-// While something runs every tick works the row out again from what was read (no request), and gh is
+// While something runs every tick works the reading out again from what was read (no request), and gh is
 // asked every `CI_POLL_MS`.
 const CI_TICK_MS = 10_000
 const CI_POLL_MS = 30_000
@@ -1128,7 +1124,7 @@ async function readVorlage($: Engine, cwd: string, job: CiJob): Promise<CiVorlag
   return null
 }
 
-/** Reads the baselines the running jobs still lack, one after another, and draws the row after each. */
+/** Reads the baselines the running jobs still lack, one after another, and draws the band after each. */
 async function loadVorlagen($: Engine, cwd: string, commit: CiCommit): Promise<void> {
   const now = await $.clock.now()
   for (const job of commit.jobs.filter(one => one.art === 'laeuft')) {
@@ -1144,7 +1140,7 @@ async function loadVorlagen($: Engine, cwd: string, commit: CiCommit): Promise<v
   }
 }
 
-/** Works the row out from what was read and puts it in the band's state where it changed. */
+/** Works the CI's reading out from what was read and puts it in the band's state where it changed. */
 async function showCi($: Engine): Promise<void> {
   const now = await $.clock.now()
   const anzeige = ciLage?.commit == null ? null : ciAnzeige(ciLage.commit, vorlageOf, now)
@@ -1217,7 +1213,7 @@ async function ciStep($: Engine, isForced: boolean): Promise<void> {
       lage = { ...lage, commit, phase, apiAt: now }
     }
   }
-  // Stuck in a queue: the row keeps what it showed, gh is no longer asked.
+  // Stuck in a queue: the band keeps what it showed, gh is no longer asked.
   if (lage.phase === 'laeuft' && now - lage.seenAt > CI_MAX_MS) {
     lage = { ...lage, phase: 'ohne' }
   }
@@ -1237,7 +1233,7 @@ function startCi($: Engine): void {
   void ciTick($, true).catch(() => undefined)
 }
 
-// The theme color of each tone of the CI row; the quiet parts are dimmed instead.
+// The theme color of each tone of the CI's reading; the quiet ones are dimmed instead.
 const CI_FARBE: Record<CiTon, 'success' | 'error' | 'warning' | undefined> = {
   gruen: 'success',
   rot: 'error',
@@ -1245,7 +1241,7 @@ const CI_FARBE: Record<CiTon, 'success' | 'error' | 'warning' | undefined> = {
   leise: undefined,
 }
 
-// A push or a new pull request starts new runs: the row looks at once instead of within the minute.
+// A push or a new pull request starts new runs: the CI looks at once instead of within the minute.
 const PUSHT = /\bgit\b[^\n|;&]*\bpush\b|\bgh\s+pr\s+create\b/
 
 async function startUp($: Engine, cwd: string): Promise<void> {
@@ -1267,7 +1263,7 @@ const hilfe = (satz: Satz): string =>
     '/projektfarbe übersicht  Stand aller Sessions im Seitenpanel (im Terminal als Text)',
     '/projektfarbe band       Band, Kontext-Anzeige, PR- und Issue-Zahl und Farbpunkt am Spinner ein- oder ausblenden',
     '/projektfarbe breite     wie breit das Band gerade ist und in welchem Layout es gezeichnet wird',
-    '                         Symbole im Band: ✧ Fable fragen (goldener Lehrer, wenn es wichtig ist), ✦ Opus-Meinung, ↑ Review + PR, ✉ Handoff, ▣ Stack neu bauen (nur mit Compose-Datei), ▷ Dev-Server (▶ läuft hier: öffnen; sonst starten), ✓ Prüfen (e2e), ⇉ Merge + Issues, ☰ Übersicht, ⚙ Einstellungen (Farbe, Modus, ausblenden)',
+    '                         Symbole im Band: ✧ Fable fragen (goldener Lehrer, wenn es wichtig ist), ✦ Opus-Meinung, ↑ Review + PR, ▣ Stack neu bauen (nur mit Compose-Datei), ▷ Dev-Server (▶ läuft hier: öffnen; sonst starten), ⚒ Reparieren, ☰ Übersicht, ⚙ Einstellungen (Farbe, Modus, ausblenden)',
     '/projektfarbe dev        welche Dev-Server laufen: aus diesem Ordner, aus einem anderen, und was sonst lauscht',
     '/projektfarbe prompts    die Prompts hinter den Band-Knöpfen als Text, zum Prüfen',
     '/projektfarbe symbole    Symbole (Klee, Welle, Fuchs …) statt bunter Punkte',
@@ -1330,8 +1326,6 @@ async function kontextKomprimieren($: Engine): Promise<void> {
 export const register: Register = on => {
   // What the band was last drawn in, for `/projektfarbe breite`; a plain variable, as drawing must not write state.
   let lastBand: { columns: number; stufe: BandStufe; inhalt: BandInhalt; isMono: boolean } | null = null
-  // The form the CI row was last drawn in; null when there was none.
-  let lastCi: CiForm | null = null
 
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -1401,7 +1395,7 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // After a push (by the session or one of its agents) the CI row looks at the new head at once.
+  // After a push (by the session or one of its agents) the CI looks at the new head at once.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     // Nothing here may throw: a failing hook would stand in the way of the command itself.
     const isPush = typeof e.command === 'string' && PUSHT.test(e.command)
@@ -1491,7 +1485,7 @@ export const register: Register = on => {
         text:
           lastBand === null
             ? 'Das Band wurde in dieser Session noch nicht gezeichnet.'
-            : `Das Band hat ${lastBand.columns} Zellen und ist im Layout „${lastBand.stufe}“ gezeichnet (Name: ${lastBand.inhalt.name} Zeichen). In einer Zeile braucht es: ${EINZEILER.map(stufe => `${stufe} ${Math.round(bandBreite(stufe, lastBand!.inhalt, lastBand!.isMono))}`).join(', ')} Zellen.${lastCi === null ? ' Keine CI-Zeile.' : ` CI-Zeile: ${lastCi === 'voll' ? 'mit Jobnamen' : 'nur Symbole und Zahlen'}.`}`,
+            : `Das Band hat ${lastBand.columns} Zellen und ist im Layout „${lastBand.stufe}“ gezeichnet (Name: ${lastBand.inhalt.name} Zeichen). In einer Zeile braucht es: ${EINZEILER.map(stufe => `${stufe} ${Math.round(bandBreite(stufe, lastBand!.inhalt, lastBand!.isMono))}`).join(', ')} Zellen.`,
       }
     }
     if (arg === 'dev') {
@@ -1689,10 +1683,9 @@ export const register: Register = on => {
         </Box>
       )
     }
-    // The actions in the band's order (✧ Fable (the golden teacher), ✦ opinion, ↑ review + PR, ✉ handoff, ▣ stack where a compose file lies,
-    // ✓ check, ⇉ merge, then ☰ overview and ⚙ settings at the right edge), each in a field of one width so
+    // The actions in the band's order (✧ Fable (the golden teacher), ✦ opinion, ↑ review + PR, ▣ stack where a compose file lies,
+    // ▷ dev server, ⚒ repair, then ☰ overview and ⚙ settings at the right edge), each in a field of one width so
     // they are evenly spaced.
-    const mergeBadge = openPrs !== null && openPrs > 0 ? raised(prLabel(openPrs)) : ''
     type Def = {
       key: string
       hint: string
@@ -1728,13 +1721,6 @@ export const register: Register = on => {
         press: () => bitteSenden($, { key: 'review', label: 'Review + PR', failure: 'Review und PR wurden nicht gestartet' }, reviewPrompt),
       },
       {
-        key: 'handoff',
-        hint: 'Übergabe für eine frische Session schreiben lassen',
-        icon: '✉',
-        svg: ICON_SVG.handoff,
-        press: () => bitteSenden($, { key: 'handoff', label: 'Übergabe', failure: 'Die Übergabe wurde nicht angefordert' }, handoffPrompt),
-      },
-      {
         key: 'stack',
         hint: 'Docker-Stack auf diesen Stand neu bauen',
         icon: '▣',
@@ -1750,23 +1736,6 @@ export const register: Register = on => {
           ? {}
           : { badge: `${NBSP}${devPort}`, tone: { color: 'success' }, width: devZellen(devPort.length) }),
         press: () => devDruck($),
-      },
-      {
-        key: 'pruefen',
-        hint: 'Prüfen: Qualität, Tests und e2e mit Playwright',
-        icon: '✓',
-        svg: ICON_SVG.pruefen,
-        press: () => bitteSenden($, { key: 'pruefen', label: 'Prüfung', failure: 'Die Prüfung wurde nicht gestartet' }, pruefenPrompt),
-      },
-      {
-        key: 'merge',
-        hint: 'Offene PRs mergen und passende Issues lösen',
-        icon: '⇉',
-        svg: ICON_SVG.merge,
-        // The open pull requests as small raised digits at the icon: what it will merge.
-        badge: mergeBadge,
-        width: ICON_BOX + MERGE_EXTRA,
-        press: () => bitteSenden($, { key: 'merge', label: 'Merge', failure: 'Merge und Issues wurden nicht gestartet' }, mergePrompt),
       },
       {
         key: 'repair',
@@ -1845,27 +1814,26 @@ export const register: Register = on => {
       return (
         <Box key={`${def.key}-feld`} width={width} justifyContent="center" alignItems="center">
           {hasSvg && Svg !== null && def.svg !== undefined ? (
-            <>
-              <Box alignItems="center">
-                <Svg
-                  source={def.svg.source}
-                  alt={def.svg.alt}
-                  width={ICON_BOX * CELL_PX}
-                  height={def.svg.height ?? ICON_SVG_SIZE}
-                />
-                {badge}
-              </Box>
-              {/* As wide as the field and centered, so the Button's hover patch sits on the icon: its blanks
-                  are narrower than the field's cells, and left-aligned the patch slid off to one side. */}
-              <Box position="absolute" top={0} left={0} width={width} justifyContent="center">
-                {button}
-              </Box>
-            </>
+            <Box alignItems="center">
+              <Svg
+                source={def.svg.source}
+                alt={def.svg.alt}
+                width={ICON_BOX * CELL_PX}
+                height={def.svg.height ?? ICON_SVG_SIZE}
+              />
+              {badge}
+            </Box>
           ) : (
-            <>
+            button
+          )}
+          {/* As wide as the field and centered, so the Button's hover patch sits on the icon: its blanks
+              are narrower than the field's cells, and left-aligned the patch slid off to one side. */}
+          {hasSvg ? (
+            <Box position="absolute" top={0} left={0} width={width} justifyContent="center">
               {button}
-              {def.key === 'kontext' ? null : badge}
-            </>
+            </Box>
+          ) : def.key === 'kontext' ? null : (
+            badge
           )}
           {/* What the icon does, as a card in the band's own row (a card is clipped to the band), shown while
               the pointer is over the field; the surface does it, no hook runs. The left group opens it to
@@ -1949,47 +1917,40 @@ export const register: Register = on => {
       )
     const prs = count('pr', 'PRs:', openPrs, state.newPrs)
     const issues = count('issue', 'Issues:', openIssues, state.newIssues)
+    // Never a fragment in the band: the runtime turns it into a Box that stacks its children, which put
+    // `PRs:` above `Issues:`. What stands side by side stands in a Box of its own.
     const ci = state.ci ?? null
-    // The CI row: the word "CI" (a Button that opens the pull request's checks, else the run, where it
-    // has an address; dimmed like "PRs:", since the desktop drops a Button's colors) and the parts in
-    // their tones. One row that never wraps, its parts joined by non-breaking blanks. A part with more
-    // to say carries a card in its own place, shown while the pointer is over it.
-    const ciUrl = ci?.url ?? null
-    const ciRow =
-      ci === null ? null : (
-        <Box key="ci-zeile" columnGap={2} flexWrap="nowrap" overflow="hidden">
-          {ciUrl === null ? (
-            <Text dimColor>CI</Text>
-          ) : (
-            <Button key="ci" plain dimColor onPress={() => openRepo($, ciUrl, 'Die CI')}>
-              CI
-            </Button>
-          )}
-          {ciTeile(ci, ciForm(columns, ci, isMono)).map(teil => (
-            <Box key={`${teil.key}-feld`}>
-              <Text color={CI_FARBE[teil.ton]} dimColor={teil.ton === 'leise'}>
-                {teil.text}
-              </Text>
-              {teil.hint === null ? null : (
-                <Box
-                  position="absolute"
-                  top={0}
-                  left={0}
-                  display="none"
-                  hover={{ display: 'flex' }}
-                  backgroundColor="subtle"
-                  paddingX={1}
-                >
-                  <Text>{teil.hint}</Text>
-                </Box>
-              )}
-            </Box>
-          ))}
+    // The CI, always beside `Issues:` and built like the counts: the word (a Button that opens the pull
+    // request's checks, else the run, else the repository's Actions) and one short reading in its tone.
+    // The jobs in full are in the card, which opens to the left, over the band, where there is room.
+    const ciUrl = ci?.url ?? (repoUrl === null ? null : `${repoUrl}/actions`)
+    const stand = ciStand(ci)
+    const ciFeld = (
+      <Box key="ci-feld">
+        {ciUrl === null ? (
+          <Text dimColor>CI:</Text>
+        ) : (
+          <Button key="ci" plain dimColor onPress={() => openRepo($, ciUrl, 'Die CI')}>
+            CI:
+          </Button>
+        )}
+        <Text color={CI_FARBE[stand.ton]} dimColor={stand.ton === 'leise'} bold={stand.ton !== 'leise'}>
+          {`${NBSP}${stand.text}`}
+        </Text>
+        <Box
+          position="absolute"
+          top={0}
+          right={Math.ceil(ciZellen(isMono))}
+          display="none"
+          hover={{ display: 'flex' }}
+          backgroundColor="subtle"
+          paddingX={1}
+        >
+          <Text>{ciHint(ci)}</Text>
         </Box>
-      )
-    if (isMain) {
-      lastCi = ci === null ? null : ciForm(columns, ci, isMono)
-    }
+      </Box>
+    )
+    const isCiOben = form !== null || ciObenInZwei(columns, inhalt, isMono)
 
     // Too narrow for one row: two rows. Name, counts and a short gauge above; below the session actions at
     // the left and the overview and settings at the right, indented to stand under the name. Each row gets
@@ -2005,19 +1966,22 @@ export const register: Register = on => {
             <Box columnGap={1}>
               {project}
               {repairEntries ?? (
-                <>
+                <Box key="zahlen" columnGap={1}>
                   {prs}
                   {issues}
-                </>
+                </Box>
               )}
+              {isCiOben ? ciFeld : null}
             </Box>
             {!showsGauge ? null : draw(kontextDef(true))}
           </Box>
           <Box columnGap={1} paddingLeft={2} justifyContent="space-between" flexWrap="nowrap" overflow="hidden">
-            <Box columnGap={ICON_GAP}>{sessionActions}</Box>
+            <Box columnGap={1}>
+              <Box columnGap={ICON_GAP}>{sessionActions}</Box>
+              {isCiOben ? null : ciFeld}
+            </Box>
             <Box columnGap={ICON_GAP}>{settingActions}</Box>
           </Box>
-          {ciRow}
         </Box>
       )
     }
@@ -2033,11 +1997,12 @@ export const register: Register = on => {
           {project}
           <Box columnGap={ICON_GAP}>{sessionActions}</Box>
           {repairEntries ?? (
-            <>
+            <Box key="zahlen" columnGap={form.gap}>
               {prs}
               {issues}
-            </>
+            </Box>
           )}
+          {ciFeld}
         </Box>
         <Box columnGap={ICON_GAP}>
           {!showsGauge ? null : draw(kontextDef(form.hasPercent))}
@@ -2046,18 +2011,7 @@ export const register: Register = on => {
       </Box>
     )
 
-    // The CI row stands below the band where the pushed head has runs. It follows what the head has,
-    // not the width, so a resize never adds or takes it away.
-    return above(
-      ciRow === null ? (
-        row
-      ) : (
-        <Box flexDirection="column">
-          {row}
-          {ciRow}
-        </Box>
-      ),
-    )
+    return above(row)
   })
 
   on('ui.close', async ($, e, next) => {
