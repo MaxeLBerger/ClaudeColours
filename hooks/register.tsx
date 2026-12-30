@@ -17,6 +17,7 @@ import {
   ciKurve,
   ciHint,
   ciObenInZwei,
+  gestapeltPlatz,
   ciStand,
   ciText,
   ciZellen,
@@ -1513,7 +1514,7 @@ export const register: Register = on => {
         text:
           lastBand === null
             ? 'Das Band wurde in dieser Session noch nicht gezeichnet.'
-            : `Das Band hat ${lastBand.columns} Zellen und ist im Layout „${lastBand.stufe}“ gezeichnet (Name: ${lastBand.inhalt.name} Zeichen). In einer Zeile braucht es: ${EINZEILER.map(stufe => `${stufe} ${Math.round(bandBreite(stufe, lastBand!.inhalt, lastBand!.isMono))}`).join(', ')} Zellen.`,
+            : `Das Band hat ${lastBand.columns} Zellen und ist im Layout „${lastBand.stufe}“ gezeichnet (Name: ${lastBand.inhalt.name} Zeichen). In einer Zeile braucht es: ${EINZEILER.map(stufe => `${stufe} ${Math.round(bandBreite(stufe, lastBand!.inhalt, lastBand!.isMono))}`).join(', ')} Zellen; mit PRs über Issues (gestapelt) mindestens ${Math.round(bandBreite('gestapelt', lastBand.inhalt, lastBand.isMono))}.`,
       }
     }
     if (arg === 'dev') {
@@ -1671,7 +1672,11 @@ export const register: Register = on => {
     if (isMain) {
       lastBand = { columns, stufe, inhalt, isMono }
     }
-    const form = stufe === 'zwei' ? null : BAND_FORMEN[stufe]
+    // `PRs:` above `Issues:`, everything else in its place in the one row.
+    const gestapelt = stufe === 'gestapelt' ? gestapeltPlatz(columns, inhalt, isMono) : null
+    const form =
+      gestapelt !== null ? { gap: 1, hasPercent: gestapelt.hasPercent } : stufe === 'zwei' || stufe === 'gestapelt' ? null : BAND_FORMEN[stufe]
+    const nameMax = gestapelt !== null ? gestapelt.name : stufe === 'zwei' ? nameBudget(columns, inhalt, isMono) : null
     const block = isCalm ? (
       <Text color={hex}>{state.mark}</Text>
     ) : (
@@ -1680,7 +1685,7 @@ export const register: Register = on => {
       </Text>
     )
     // No break inside the name: a row squeezed by a resize would split "My Project" in two lines.
-    const nameText = ` ${(stufe === 'zwei' ? shortName(state.project, nameBudget(columns, inhalt, isMono)) : state.project).split(' ').join(NBSP)}`
+    const nameText = ` ${(nameMax === null ? state.project : shortName(state.project, nameMax)).split(' ').join(NBSP)}`
     const name = (
       <Text>
         {block}
@@ -1917,7 +1922,13 @@ export const register: Register = on => {
         },
       },
     ]
-    const repairEntries = !state.isRepair ? null : (
+    // Where the counts are stacked the entries are too, two above one: no wider, and the band keeps its height.
+    const repairEntries = !state.isRepair ? null : gestapelt !== null ? (
+      <Box key="repair-leiste" flexDirection="column">
+        <Box columnGap={ICON_GAP}>{repairDefs.slice(0, 2).map(def => draw(def))}</Box>
+        <Box columnGap={ICON_GAP}>{repairDefs.slice(2).map(def => draw(def))}</Box>
+      </Box>
+    ) : (
       <Box key="repair-leiste" columnGap={ICON_GAP}>
         {repairDefs.map(def => draw(def))}
       </Box>
@@ -2041,14 +2052,15 @@ export const register: Register = on => {
     // left, the gauge with the overview and the settings flush right. It never wraps: after a resize the
     // surface draws the old tree in the new width until the hook answers, and a wrap then made the band
     // jump to two rows and back; what does not fit is cut off at the right for that moment. The narrower
-    // layouts move the items closer together.
+    // layouts move the items closer together; the last of them stacks the counts, and what has one line
+    // stands centered beside the two.
     const row = (
-      <Box columnGap={form.gap} flexWrap="nowrap" overflow="hidden" justifyContent="space-between">
-        <Box columnGap={form.gap}>
+      <Box columnGap={form.gap} flexWrap="nowrap" overflow="hidden" justifyContent="space-between" alignItems="center">
+        <Box columnGap={form.gap} alignItems="center">
           {project}
           <Box columnGap={ICON_GAP}>{sessionActions}</Box>
           {repairEntries ?? (
-            <Box key="zahlen" columnGap={form.gap}>
+            <Box key="zahlen" {...(gestapelt !== null ? { flexDirection: 'column' as const } : { columnGap: form.gap })}>
               {prs}
               {issues}
             </Box>
