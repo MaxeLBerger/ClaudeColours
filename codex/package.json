@@ -1,0 +1,18 @@
+{
+  "name": "projektfarben-codex-build",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "farben:alle": "node --experimental-strip-types recolor.mjs",
+    "pretest": "npm run build",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.1",
+    "zod": "4.6.7"
+  }
+}

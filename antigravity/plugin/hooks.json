@@ -1,0 +1,25 @@
+{
+  "projektfarben-titel": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node -e \"require(require('node:path').join(process.env.PLUGIN_ROOT || '.', 'title-hook.cjs'))\"",
+        "timeout": 10
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "node -e \"require(require('node:path').join(process.env.PLUGIN_ROOT || '.', 'title-hook.cjs'))\"",
+        "timeout": 10
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node -e \"require(require('node:path').join(process.env.PLUGIN_ROOT || '.', 'title-hook.cjs'))\"",
+        "timeout": 15
+      }
+    ]
+  }
+}

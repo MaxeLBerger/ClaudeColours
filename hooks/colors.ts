@@ -195,6 +195,52 @@ export function projectOf(cwd: string): string | null {
   return name === '' || /^[a-z]:$/i.test(name) ? null : name
 }
 
+// Both panels use the same assignments, with the tools and models of their own host.
+const CLAUDE_PROMPTS = {
+  meinung: 'von Opus',
+  tief: 'hol Fable dazu',
+  agentMeinung: 'mit dem Agent-Tool einen Subagenten (subagent_type general-purpose, model opus)',
+  agentTief: 'mit dem Agent-Tool einen Subagenten (subagent_type general-purpose, model fable, effort xhigh)',
+  agentReview: 'mit dem Agent-Tool einen Subagenten (subagent_type general-purpose)',
+  agentDev: 'einem Subagenten auf Haiku (general-purpose, model haiku)',
+  agentAudit: 'mehrere günstige Agenten (Sonnet oder Haiku)',
+  agentPlaybook: 'ein stärkeres Modell (Opus, bei großen Umbauten Fable)',
+  worker: 'Haiku, Sonnet oder Opus nach der Größe des Schritts',
+  anweisungen: 'CLAUDE.md',
+  anweisungenTief: 'CLAUDE.md hat er schon',
+  startkonfiguration: '.claude/launch.json',
+}
+
+export const CODEX_PROMPTS: typeof CLAUDE_PROMPTS = {
+  meinung: 'von einem zweiten Codex-Agenten',
+  tief: 'hol eine unabhängige Tiefenprüfung ein',
+  agentMeinung: 'einen unabhängigen Codex-Subagenten ohne geerbten Gesprächsverlauf',
+  agentTief: 'einen unabhängigen Codex-Subagenten ohne geerbten Gesprächsverlauf mit hoher Denktiefe (wenn verfügbar: xhigh)',
+  agentReview: 'einen unabhängigen Codex-Subagenten ohne geerbten Gesprächsverlauf',
+  agentDev: 'einem schlanken Codex-Subagenten',
+  agentAudit: 'mehrere schlanke Codex-Subagenten',
+  agentPlaybook: 'ein leistungsfähiges verfügbares Codex-Modell',
+  worker: 'Modell und Denktiefe passend zum Umfang des Schritts',
+  anweisungen: 'AGENTS.md',
+  anweisungenTief: 'AGENTS.md liest er im Projekt',
+  startkonfiguration: 'einer vorhandenen Startkonfiguration',
+}
+
+export const ANTIGRAVITY_PROMPTS: typeof CLAUDE_PROMPTS = {
+  meinung: 'von einem unabhängigen Pro-Subagenten',
+  tief: 'hol eine unabhängige Tiefenprüfung ein',
+  agentMeinung: 'mit invoke_subagent einen unabhängigen Subagenten (TypeName self, Model pro) ohne geerbten Gesprächsverlauf',
+  agentTief: 'mit invoke_subagent einen unabhängigen Subagenten (TypeName self, Model pro) ohne geerbten Gesprächsverlauf für eine gründliche Tiefenprüfung',
+  agentReview: 'mit invoke_subagent einen unabhängigen Subagenten (TypeName self) ohne geerbten Gesprächsverlauf',
+  agentDev: 'einem schnellen Subagenten mit invoke_subagent (TypeName self, Model flash)',
+  agentAudit: 'mehrere schnelle Subagenten (invoke_subagent mit Model flash oder research)',
+  agentPlaybook: 'ein leistungsstarkes Modell (Model pro)',
+  worker: 'passende Subagenten (invoke_subagent mit Workspace branch oder share und Model flash oder pro nach Größe des Schritts)',
+  anweisungen: 'AGENTS.md oder GEMINI.md',
+  anweisungenTief: 'AGENTS.md und GEMINI.md liest er im Projekt',
+  startkonfiguration: 'einer vorhandenen Startkonfiguration',
+}
+
 /**
  * What the opinion button sends the session, as the person's own words (they would type the same). It
  * states goals, not a form: the session decides from the conversation what the opinion is about (the last
@@ -202,14 +248,14 @@ export function projectOf(cwd: string): string | null {
  * over the matter and only what it needs, never its own conclusion, so the view stays independent and
  * the subagent's context small. The subagent reads the rest of the repository itself.
  */
-export function meinungPrompt(projekt: string): string {
+export function meinungPrompt(projekt: string, profil = CLAUDE_PROMPTS): string {
   return [
-    `Hol eine unabhängige zweite Meinung von Opus ein zu dem, worum es in diesem Gespräch gerade geht: meine letzte Frage, der Plan, den wir haben, oder der Stand von „${projekt}“. Du entscheidest, was gemeint ist.`,
+    `Hol eine unabhängige zweite Meinung ${profil.meinung} ein zu dem, worum es in diesem Gespräch gerade geht: meine letzte Frage, der Plan, den wir haben, oder der Stand von „${projekt}“. Du entscheidest, was gemeint ist.`,
     [
-      'Starte dafür mit dem Agent-Tool einen Subagenten (subagent_type general-purpose, model opus) und baue seinen Auftrag selbst zusammen:',
+      `Starte dafür ${profil.agentMeinung} und baue seinen Auftrag selbst zusammen:`,
       '- Gib ihm die Sache selbst mit, über die er urteilen soll: die Frage, den Plan im Wortlaut oder die Dateien und Stellen, um die es geht. Wenn ich den Plan überarbeitet haben will, gehört der Plan hinein, mit der Bitte, ihn zu verbessern.',
       '- Gib ihm nicht deine eigene Schlussfolgerung oder Empfehlung mit, sonst urteilt er nur nach; es sei denn, genau die soll er prüfen.',
-      '- Nimm nur auf, was er wirklich braucht: keinen Gesprächsverlauf, keine Nebenpfade. Alles Weitere soll er selbst im Repository nachsehen (CLAUDE.md, README.md, git log, gh pr list, gh issue list). Er ändert nichts.',
+      `- Nimm nur auf, was er wirklich braucht: keinen Gesprächsverlauf, keine Nebenpfade. Alles Weitere soll er selbst im Repository nachsehen (${profil.anweisungen}, README.md, git log, gh pr list, gh issue list). Er ändert nichts.`,
       '- Er soll direkt sein, jede Aussage mit einer Stelle belegen (Datei, Commit oder Nummer) und sagen, wo er anderer Meinung ist und warum. So lang wie nötig, ohne Füllstoff.',
     ].join('\n'),
     'Gib seine Antwort danach unverändert wieder und sage darunter kurz, wo du anderer Meinung bist und was du übernimmst.',
@@ -234,15 +280,15 @@ export function meinungPrompt(projekt: string): string {
  * answers from the conversation (sending the answer back so the verdict is checked against it) or puts
  * to the person. A review covers uncommitted changes too: the button is pressed before a commit.
  */
-export function fablePrompt(projekt: string): string {
+export function fablePrompt(projekt: string, profil = CLAUDE_PROMPTS): string {
   return [
-    `Das hier ist wichtig, hol Fable dazu: zu dem, worum es in diesem Gespräch gerade geht, meiner letzten Frage, dem Plan, den wir haben, einer Entscheidung, die schwer rückgängig zu machen ist, oder dem Stand von „${projekt}“; als zweite Meinung, als gründliches Review der Änderungen oder als Antwort auf eine Frage, an der wir hängen. Du entscheidest, was gemeint ist.`,
+    `Das hier ist wichtig, ${profil.tief}: zu dem, worum es in diesem Gespräch gerade geht, meiner letzten Frage, dem Plan, den wir haben, einer Entscheidung, die schwer rückgängig zu machen ist, oder dem Stand von „${projekt}“; als zweite Meinung, als gründliches Review der Änderungen oder als Antwort auf eine Frage, an der wir hängen. Du entscheidest, was gemeint ist.`,
     [
-      'Starte dafür mit dem Agent-Tool einen Subagenten (subagent_type general-purpose, model fable, effort xhigh) und baue seinen Auftrag selbst zusammen:',
+      `Starte dafür ${profil.agentTief} und baue seinen Auftrag selbst zusammen:`,
       '- Gib ihm die Sache selbst mit: die Frage, den Plan im Wortlaut, die Entscheidung mit ihren Optionen oder die Dateien und Stellen, um die es geht, Fehlermeldungen und Messwerte unverändert; für ein Review den Ordner, den Branch und seinen Basis-Branch, den Diff holt er sich selbst, nicht committete Änderungen eingeschlossen. Sag ihm, warum es wichtig ist und was davon abhängt.',
       '- Gib ihm meine Vorgaben mit, so nah an meinem Wortlaut wie möglich: was ich will und was nicht, Grenzen, die ich gesetzt habe, und Wege, die ich verworfen habe, mit meinem Grund. Das steht nur in diesem Gespräch; ohne es beantwortet er eine andere Frage.',
       '- Gib ihm nicht deine eigene Schlussfolgerung oder Empfehlung mit, sonst urteilt er nur nach; es sei denn, genau die soll er prüfen.',
-      '- Darüber hinaus keinen Gesprächsverlauf, keine Nebenpfade. Alles Weitere soll er selbst im Repository nachsehen (README.md, git log, gh pr list, gh issue list; CLAUDE.md hat er schon). Er ändert nichts.',
+      `- Darüber hinaus keinen Gesprächsverlauf, keine Nebenpfade. Alles Weitere soll er selbst im Repository nachsehen (README.md, git log, gh pr list, gh issue list; ${profil.anweisungenTief}). Er ändert nichts.`,
       '- Er soll der Sache auf den Grund gehen, das Entscheidende zuerst sagen und jede Aussage mit einer Stelle belegen (Datei, Commit oder Nummer). Was außerhalb des Repositorys liegt (Bibliotheken, APIs, Modelle, Versionen), soll er in der Dokumentation oder im Web nachsehen statt aus dem Gedächtnis zu antworten. Er soll offen sagen, wo er anderer Meinung ist, wo er unsicher ist und was er an meiner Stelle tun würde.',
       '- Nachfragen kann er nicht: Er soll die Annahmen nennen, die er treffen musste, und die offene Frage, die sein Urteil am ehesten ändern würde.',
     ].join('\n'),
@@ -258,11 +304,11 @@ export function fablePrompt(projekt: string): string {
  * The review itself is a subagent's without the conversation or the session's view: the session wrote
  * the code, and a model rates its own work too kindly.
  */
-export function reviewPrompt(projekt: string): string {
+export function reviewPrompt(projekt: string, profil = CLAUDE_PROMPTS): string {
   return [
     `Bring die Änderungen in „${projekt}“ bis zum Pull Request: erst prüfen, dann committen, dann den PR öffnen.`,
     [
-      '1. Review: Lass prüfen, was seit dem Abzweig vom Basis-Branch geändert ist, und zwar unabhängig: Starte mit dem Agent-Tool einen Subagenten (subagent_type general-purpose), der nur den Ordner, den Branch, den Basis-Branch und den Zweck der Änderung bekommt (nicht committete Änderungen gehören dazu), nicht unser Gespräch und nicht deine Einschätzung; wer den Code geschrieben hat, übersieht die eigenen Fehler am leichtesten. Er belegt jeden Befund mit einer Stelle und ändert nichts. Prüf seine Befunde nach. Behebe echte Befunde, bevor es weitergeht, und lass die Tests und Prüfungen des Projekts laufen (siehe CLAUDE.md oder README). Sag mir kurz, was gefunden wurde und was du geändert hast.',
+      `1. Review: Lass prüfen, was seit dem Abzweig vom Basis-Branch geändert ist, und zwar unabhängig: Starte ${profil.agentReview}, der nur den Ordner, den Branch, den Basis-Branch und den Zweck der Änderung bekommt (nicht committete Änderungen gehören dazu), nicht unser Gespräch und nicht deine Einschätzung; wer den Code geschrieben hat, übersieht die eigenen Fehler am leichtesten. Er belegt jeden Befund mit einer Stelle und ändert nichts. Prüf seine Befunde nach. Behebe echte Befunde, bevor es weitergeht, und lass die Tests und Prüfungen des Projekts laufen (siehe ${profil.anweisungen} oder README). Sag mir kurz, was gefunden wurde und was du geändert hast.`,
       '2. Commit: Fasse zusammen, was zusammengehört, mit Nachrichten in der Art der letzten Commits. Nimm nur Dateien dieser Arbeit mit, keine Nebenprodukte und keine Geheimnisse.',
       '3. PR: Pushe den Branch (nie auf den Basis-Branch, nie mit force) und öffne einen Pull Request dagegen, mit einer Beschreibung, die sagt, was sich ändert, warum und was geprüft ist. Mergen tust du nicht.',
     ].join('\n'),
@@ -276,11 +322,11 @@ export function reviewPrompt(projekt: string): string {
  * Pressing it is the go-ahead for building and starting; the limits keep a stack with real data safe (no
  * volumes removed, nothing outside the stack touched, a stop where something live is armed).
  */
-export function stackPrompt(projekt: string): string {
+export function stackPrompt(projekt: string, profil = CLAUDE_PROMPTS): string {
   return [
     `Bau den Docker-Stack von „${projekt}“ auf dem Stand dieses Ordners neu, damit er läuft, was hier liegt.`,
     [
-      '1. Vorher: Finde die Compose-Datei und den Projektnamen des Stacks (docker compose ls, `name:` in der Datei). Lies, ob er gegen ein Live-Konto oder mit einer Live-Freigabe läuft (Umgebungsvariablen, Konfiguration, CLAUDE.md), und nenn mir, was du gefunden hast. Ist etwas Live-Scharfes aktiv oder bleibt es unklar, halte an und frag mich.',
+      `1. Vorher: Finde die Compose-Datei und den Projektnamen des Stacks (docker compose ls, \`name:\` in der Datei). Lies, ob er gegen ein Live-Konto oder mit einer Live-Freigabe läuft (Umgebungsvariablen, Konfiguration, ${profil.anweisungen}), und nenn mir, was du gefunden hast. Ist etwas Live-Scharfes aktiv oder bleibt es unklar, halte an und frag mich.`,
       '2. Bauen: Bau die Images neu und starte die Dienste mit docker compose -p <Projektname> up -d --build aus diesem Ordner.',
       '3. Danach: Warte, bis die Container gesund sind, frag den Health-Endpunkt ab und prüf, dass der laufende Stand dem dieses Ordners entspricht (Git-SHA, Version oder Build-Zeit). Lies die Logs der ersten Minuten auf Fehler.',
     ].join('\n'),
@@ -294,14 +340,14 @@ const UI_AUDIT =
 const UI_PLAYBOOK =
   'Zuerst ein Design-System (Tokens, Komponenten), dann Seite für Seite. Für die wichtigsten Seiten legst du vorher Mockup-Varianten (A, B, C) als Bilder vor, aus denen ich wähle.'
 
-const REPO_AUDIT =
-  'läuft es aus einem sauberen Clone (Setup, Build, Start); stimmen README und CLAUDE.md noch; Abhängigkeiten (veraltet, verwundbar, ungenutzt); toter Code, Duplikate, Struktur und zu große Dateien; Testlücken auf den kritischen Pfaden und flackernde Tests; Lint, Typen und Format; die CI (Dauer, Kosten, Rechte, Geheimnisse); Git (alte Branches, große Dateien, .gitignore, Geheimnisse in der Historie); Fehlerbehandlung, Logging und Konfiguration.'
+const repoAudit = (profil: typeof CLAUDE_PROMPTS) =>
+  `läuft es aus einem sauberen Clone (Setup, Build, Start); stimmen README und ${profil.anweisungen} noch; Abhängigkeiten (veraltet, verwundbar, ungenutzt); toter Code, Duplikate, Struktur und zu große Dateien; Testlücken auf den kritischen Pfaden und flackernde Tests; Lint, Typen und Format; die CI (Dauer, Kosten, Rechte, Geheimnisse); Git (alte Branches, große Dateien, .gitignore, Geheimnisse in der Historie); Fehlerbehandlung, Logging und Konfiguration.`
 
 const REPO_PLAYBOOK =
   'Quick Wins zuerst, je ein PR. Riskantes wird ein Issue. Bei Code, der ohne Tests entstanden ist, schreibst du vor einem Umbau Tests, die das jetzige Verhalten festhalten.'
 
-const TOOLS_AUDIT =
-  'CLAUDE.md, Skills, Hooks und Agents des Projekts: Behelfe für schwächere Modelle, Prompts mit Längengrenzen oder festen Gliederungen, Stellen, an denen das Projekt selbst ein Modell aufruft.'
+const toolsAudit = (profil: typeof CLAUDE_PROMPTS) =>
+  `${profil.anweisungen}, Skills, Hooks und Agents des Projekts: Behelfe für schwächere Modelle, Prompts mit Längengrenzen oder festen Gliederungen, Stellen, an denen das Projekt selbst ein Modell aufruft.`
 
 /**
  * The frame the three repair entries share: a new session with a fresh worktree gets the task, and the
@@ -311,23 +357,24 @@ const TOOLS_AUDIT =
  */
 function repairPrompt(
   projekt: string,
+  profil: typeof CLAUDE_PROMPTS,
   p: { ziel: string; audit: string; datei: string; playbook: string; umsetzung: string },
 ): string {
   return [
     `Starte für „${projekt}“ eine neue Session in einem eigenen Worktree, ohne diesen Gesprächsverlauf mitzugeben, mit diesem Auftrag: ${p.ziel} Dass ich den Knopf gedrückt habe, gilt als Freigabe für die Schritte 1 bis 3; Schritt 4 beginnt erst nach meinem Ja.`,
     [
-      `1. Audit, nur lesen: Lass mehrere günstige Agenten (Sonnet oder Haiku) parallel je eine Seite der Sache prüfen: ${p.audit} Sie ändern nichts.`,
-      `2. Playbook: Aus den Befunden schreibt ein stärkeres Modell (Opus, bei großen Umbauten Fable) ${p.datei}: die Befunde nach Gewicht, die Maßnahmen je mit Prüfkriterium, Reihenfolge, Risiko und Größe. Leitregel: nichts wird schlechter als jetzt. Miss vorher, was sich messen lässt, und schreib auf, wie du nachher vergleichst. ${p.playbook}`,
+      `1. Audit, nur lesen: Lass ${profil.agentAudit} parallel je eine Seite der Sache prüfen: ${p.audit} Sie ändern nichts.`,
+      `2. Playbook: Aus den Befunden schreibt ${profil.agentPlaybook} ${p.datei}: die Befunde nach Gewicht, die Maßnahmen je mit Prüfkriterium, Reihenfolge, Risiko und Größe. Leitregel: nichts wird schlechter als jetzt. Miss vorher, was sich messen lässt, und schreib auf, wie du nachher vergleichst. ${p.playbook}`,
       '3. Freigabe: Gib mir das Playbook als Zusammenfassung, mit einer Kostenschätzung (Worker mal Modell) und der Liste dessen, was angefasst wird, und stell mir eine Ja/Nein-Frage, ob umgesetzt werden soll. Bis zu meinem Ja ändert sich am Code nichts.',
-      `4. Umsetzung: Nach meinem Ja arbeite das Playbook Schritt für Schritt mit Workern ab (Haiku, Sonnet oder Opus nach der Größe des Schritts): ein Branch und ein PR je Schritt, mit Review und Tests. Am Ende läuft die volle Prüfung des Projekts, und du gibst mir einen kurzen Bericht. ${p.umsetzung}`,
+      `4. Umsetzung: Nach meinem Ja arbeite das Playbook Schritt für Schritt mit Workern ab (${profil.worker}): ein Branch und ein PR je Schritt, mit Review und Tests. Am Ende läuft die volle Prüfung des Projekts, und du gibst mir einen kurzen Bericht. ${p.umsetzung}`,
     ].join('\n'),
     'Grenzen: kein Push auf den Hauptzweig, kein Force-Push, nichts mergen, keine Daten oder Volumes löschen, keine Major-Updates ohne Tests. Wo Geld im Spiel ist (Handel, Budget, Orders), läuft vor dem PR ein Risiko-Review. Was unklar bleibt oder meine Entscheidung braucht, wird ein Issue oder eine Frage an mich, kein Raten. Kannst du keine neue Session starten (etwa im Terminal oder ohne das Werkzeug dafür), sag es mir und hör auf, statt den Auftrag in dieser Session auszuführen. Am Ende eine kurze Liste: was gemacht ist, was offen blieb.',
   ].join('\n\n')
 }
 
 /** What "UI auf Studio-Niveau" sends: audit, playbook with mockups, then page by page. */
-export function repairUiPrompt(projekt: string): string {
-  return repairPrompt(projekt, {
+export function repairUiPrompt(projekt: string, profil = CLAUDE_PROMPTS): string {
+  return repairPrompt(projekt, profil, {
     ziel: 'Bring die Oberfläche mit allem, was dazugehört, auf die Qualität eines AAA-Entwicklerstudios.',
     audit: UI_AUDIT,
     datei: 'docs/playbook-ui.md',
@@ -337,10 +384,10 @@ export function repairUiPrompt(projekt: string): string {
 }
 
 /** What "Repo wieder gesund machen" sends: doctor, code review and hygiene for a project that grew by vibe. */
-export function repairRepoPrompt(projekt: string): string {
-  return repairPrompt(projekt, {
+export function repairRepoPrompt(projekt: string, profil = CLAUDE_PROMPTS): string {
+  return repairPrompt(projekt, profil, {
     ziel: 'Bring dieses Repository auf den nächsten Stand, wie ein Doctor, ein gründliches Code-Review und eine Repo-Hygiene zusammen.',
-    audit: REPO_AUDIT,
+    audit: repoAudit(profil),
     datei: 'docs/playbook-repo.md',
     playbook: `${REPO_PLAYBOOK} Fass die Befunde als Gesundheitsbericht mit einer Note je Dimension zusammen.`,
     umsetzung: 'Quick Wins gehen zuerst durch.',
@@ -353,10 +400,10 @@ export function repairRepoPrompt(projekt: string): string {
  * difference, and the same model finds only what is new) and raises the ambition: what used to be too hard or
  * too dear. A model the project calls itself is never switched without a measurement.
  */
-export function upgradePrompt(projekt: string): string {
+export function upgradePrompt(projekt: string, profil = CLAUDE_PROMPTS): string {
   const audit = [
-    `Werkzeuge: ${TOOLS_AUDIT}`,
-    `Repo: ${REPO_AUDIT}`,
+    `Werkzeuge: ${toolsAudit(profil)}`,
+    `Repo: ${repoAudit(profil)}`,
     `UI: ${UI_AUDIT}`,
     'Ehrgeiz: Sieh das Repository mit frischem Blick an, nach allem, was früher zu schwer oder zu teuer war: größere Umbauten, fehlende Tests, Architektur, Performance.',
   ].join(' ')
@@ -366,7 +413,7 @@ export function upgradePrompt(projekt: string): string {
     'Ruft das Projekt selbst ein Modell auf, stell nie eine Modell-ID ohne Messung um; leg stattdessen eine Messung mit Budget an oder ein Issue.',
   ].join(' ')
 
-  return repairPrompt(projekt, {
+  return repairPrompt(projekt, profil, {
     ziel: 'Hebe dieses Projekt Stück für Stück auf das höchste Niveau, das die aktuellen Modelle möglich machen. Lies zuerst docs/ai-upgrade.md, falls es die Datei gibt (womit und wann zuletzt hochgestuft wurde), und mach nur den Unterschied; ohne sie fängst du bei null an. Das gilt auch, wenn es dasselbe Modell ist wie beim letzten Mal.',
     audit,
     datei: 'docs/playbook-upgrade.md',
@@ -644,7 +691,7 @@ export const DEV_GLYPH = { hier: '▶', anderswo: '◈', aus: '▷' } as const
  * too. The press is the go-ahead for starting (and for installing missing dependencies, said aloud); no other
  * process is ended, and a taken port means another port. `woanders` is what the band saw in another folder.
  */
-export function devPrompt(projekt: string, woanders: { port: number; ordner: string | null } | null = null): string {
+export function devPrompt(projekt: string, woanders: { port: number; ordner: string | null } | null = null, profil = CLAUDE_PROMPTS): string {
   const hinweis =
     woanders === null
       ? ''
@@ -652,10 +699,10 @@ export function devPrompt(projekt: string, woanders: { port: number; ordner: str
 
   return [
     `Sorg dafür, dass für „${projekt}“ ein Dev-Server aus diesem Ordner läuft, mit dem Stand, der hier liegt, auch den nicht committeten Änderungen.${hinweis}`,
-    'Gib das einem Subagenten auf Haiku (general-purpose, model haiku), es ist Handarbeit: Nenn ihm diesen Ordner und diesen Auftrag.',
+    `Gib das ${profil.agentDev}, es ist Handarbeit: Nenn ihm diesen Ordner und diesen Auftrag.`,
     [
       '1. Nachsehen: Welche Dev-Server laufen schon (lauschende Ports, ihre Prozesse und aus welchem Ordner sie kommen)? Läuft einer aus diesem Ordner, startet er keinen zweiten und nennt nur die Adresse.',
-      '2. Befehl finden: aus .claude/launch.json, den Skripten des Projekts (package.json und Ähnliches), der README oder CLAUDE.md. Fehlen Abhängigkeiten, installiert er sie mit dem Paketmanager des Projekts und sagt, was er installiert hat.',
+      `2. Befehl finden: aus ${profil.startkonfiguration}, den Skripten des Projekts (package.json und Ähnliches), der README oder ${profil.anweisungen}. Fehlen Abhängigkeiten, installiert er sie mit dem Paketmanager des Projekts und sagt, was er installiert hat.`,
       '3. Starten: im Hintergrund aus diesem Ordner, so dass der Server weiterläuft, wenn der Agent fertig ist. Ist der übliche Port belegt, nimmt er einen freien, statt den anderen Prozess zu beenden.',
       '4. Prüfen: Er wartet, bis die Adresse antwortet, und liest die ersten Zeilen der Ausgabe auf Fehler.',
     ].join('\n'),

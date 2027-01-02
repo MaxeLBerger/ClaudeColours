@@ -77,6 +77,11 @@ Als Projekt zählt der Ordner, in dem die Session läuft; ein Worktree unter `.c
 
 ## Installieren
 
+Für **Google Antigravity** gibt es einen nativen Port mit automatischen Projektfarben im Konversationstitel, `/projektfarbe`-Skill, Session-Übersicht und dem vollständigen Projektfarben-Panel (inklusive PRs/Issues, CI-Zeile, Dev-Server-Erkennung und Schlafmodus) als Seitenpanel. [Installation und Bedienung für Antigravity](antigravity/README.md)
+
+Für **Codex Desktop unter Windows** gibt es einen eigenen Port mit Projektfarben
+im Chat-Titel und den acht Prompt-Aktionen im Seitenpanel. [Installation und Bedienung für Codex](codex/README.md)
+
 **Voraussetzungen:** die Claude-Desktop-App (Code-Tab; im Terminal gibt es nur Band und Spinner-Punkt, keine Farbe im Session-Namen) und für PR-, Issue- und CI-Anzeige die GitHub-CLI `gh`, angemeldet mit `gh auth login`. Ohne `gh` läuft der Mod trotzdem, das Band zeigt dort dann ein graues `?`.
 
 Aus einer Shell, zwei Befehle:
