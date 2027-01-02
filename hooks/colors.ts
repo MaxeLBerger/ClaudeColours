@@ -1065,10 +1065,14 @@ export function kontextZellen(digits: number, hasPercent: boolean): number {
  * The band's layouts, from the roomiest down. The actions are icons in all of them (what one does is
  * the hover card's to say), and the gauge is one of them: a ring that compacts the context when pressed.
  * The one-row layouts: `icons` has the ring with its percentage, `dicht` moves the items closer together,
- * `minimal` keeps only the ring. `zwei` is the last resort: two rows, name, counts and gauge above, the
- * icons below.
+ * `minimal` keeps only the ring. `gestapelt` is the same row with `PRs:` above `Issues:`, so the band gets a
+ * second line without anything else leaving its place. `zwei` is the last resort: two rows, name, counts and
+ * gauge above, the icons below.
  */
-export type BandStufe = 'icons' | 'dicht' | 'minimal' | 'zwei'
+export type BandStufe = 'icons' | 'dicht' | 'minimal' | 'gestapelt' | 'zwei'
+
+/** The layouts that take a single line. */
+export type Einzeiler = Exclude<BandStufe, 'gestapelt' | 'zwei'>
 
 /** What a one-row layout draws. */
 export type BandForm = {
@@ -1078,7 +1082,7 @@ export type BandForm = {
   hasPercent: boolean
 }
 
-export const BAND_FORMEN: Record<Exclude<BandStufe, 'zwei'>, BandForm> = {
+export const BAND_FORMEN: Record<Einzeiler, BandForm> = {
   icons: { gap: 2, hasPercent: true },
   dicht: { gap: 1, hasPercent: true },
   minimal: { gap: 1, hasPercent: false },
@@ -1274,14 +1278,17 @@ const aktionen = (inhalt: BandInhalt): number =>
 const iconGruppe = (n: number, m: Metrics): number => n * ICON_BOX + (n - 1) * m.iconGap
 
 /**
- * The cells a layout takes in one row (`isMono`: on the terminal, not the desktop); `zwei` has no
- * one-row width and answers Infinity. The row has two parts, spread to its two ends: the project with
+ * The cells a layout takes in one row (`isMono`: on the terminal, not the desktop); `gestapelt` answers the
+ * least it takes (the name at its shortest, only the ring), and `zwei` has no one-row width and answers Infinity. The row has two parts, spread to its two ends: the project with
  * the counts at the left, the gauge and the settings at the right; the gap between them is the least it
  * keeps.
  */
 export function bandBreite(stufe: BandStufe, inhalt: BandInhalt, isMono = false): number {
   if (stufe === 'zwei') {
     return Number.POSITIVE_INFINITY
+  }
+  if (stufe === 'gestapelt') {
+    return gestapeltBreite(Math.min(NAME_MIN, inhalt.name), false, inhalt, isMono)
   }
   const m = isMono ? TERMINAL : DESKTOP
   const form = BAND_FORMEN[stufe]
@@ -1302,6 +1309,33 @@ export function bandBreite(stufe: BandStufe, inhalt: BandInhalt, isMono = false)
   const nodes = [...left, ...right]
 
   return nodes.reduce((sum, cells) => sum + cells, 0) + (left.length - 1 + right.length - 1 + 1) * gapCells
+}
+
+/**
+ * The cells of `gestapelt` with a name of `name` characters: the row of `minimal`, or of `dicht` with the
+ * percentage, where the counts take only the wider of the two. The repair entries stand there as two icons
+ * above one, so the column is at least two icons wide.
+ */
+function gestapeltBreite(name: number, hasPercent: boolean, inhalt: BandInhalt, isMono: boolean): number {
+  const m = isMono ? TERMINAL : DESKTOP
+  const prs = (4 + inhalt.prs) * m.text
+  const issues = (7 + inhalt.issues) * m.text
+  const column = Math.max(prs, issues, iconGruppe(2, m))
+
+  return bandBreite(hasPercent ? 'dicht' : 'minimal', { ...inhalt, name }, isMono) - prs - issues - m.gapTight + column
+}
+
+/**
+ * What `gestapelt` shows at `columns` cells: the percentage where it fits beside the whole name, and how many
+ * characters of the name fit.
+ */
+export function gestapeltPlatz(columns: number, inhalt: BandInhalt, isMono = false): { hasPercent: boolean; name: number } {
+  const m = isMono ? TERMINAL : DESKTOP
+  const room = columns + m.slack
+  const hasPercent = gestapeltBreite(inhalt.name, true, inhalt, isMono) <= room
+  const name = Math.floor((room - gestapeltBreite(0, hasPercent, inhalt, isMono)) / m.name)
+
+  return { hasPercent, name: Math.max(NAME_MIN, name) }
 }
 
 /** The cells the CI takes in the band: `CI:` and the room kept for its reading. */
@@ -1328,7 +1362,7 @@ export function repairBreite(isMono = false): number {
  * The cells the two counts take in a one-row layout, with the gap that follows them: what the repair entries
  * replace. At least their shortest text (` ?` or ` 0`), so `repairBreite` is held to the narrowest case.
  */
-export function zaehlerBreite(stufe: Exclude<BandStufe, 'zwei'>, inhalt: BandInhalt, isMono = false): number {
+export function zaehlerBreite(stufe: Einzeiler, inhalt: BandInhalt, isMono = false): number {
   const m = isMono ? TERMINAL : DESKTOP
   const gapCells = BAND_FORMEN[stufe].gap === 1 ? m.gapTight : m.gap
 
@@ -1341,12 +1375,12 @@ export function zaehlerBreite(stufe: Exclude<BandStufe, 'zwei'>, inhalt: BandInh
 const HYSTERESIS_CELLS = 1
 
 /** The one-row layouts, the roomiest first. */
-export const EINZEILER: readonly Exclude<BandStufe, 'zwei'>[] = ['icons', 'dicht', 'minimal']
+export const EINZEILER: readonly Einzeiler[] = ['icons', 'dicht', 'minimal']
 
-const STUFEN: readonly BandStufe[] = [...EINZEILER, 'zwei']
+const STUFEN: readonly BandStufe[] = [...EINZEILER, 'gestapelt', 'zwei']
 
 /**
- * The roomiest layout that fits `columns` cells in one row; `zwei` when none does. `previous`, the
+ * The roomiest layout that fits `columns` cells; `zwei` when no other does. `previous`, the
  * layout drawn last, holds the band in it until the room for a roomier one is clear.
  */
 export function bandStufe(
@@ -1359,7 +1393,7 @@ export function bandStufe(
   const room = columns + (isMono ? TERMINAL : DESKTOP).slack
 
   return (
-    EINZEILER.find((stufe, rank) => {
+    STUFEN.find((stufe, rank) => {
       const bias = last > rank ? HYSTERESIS_CELLS : 0
 
       return bandBreite(stufe, inhalt, isMono) <= room - bias

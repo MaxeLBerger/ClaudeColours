@@ -79,6 +79,7 @@ import {
   devPrompt,
   devText,
   devPlatzInZwei,
+  gestapeltPlatz,
   devPortZellen,
   lauscherAusJson,
   lauscherAusLsof,
@@ -300,10 +301,11 @@ test('the band picks the roomiest layout that fits its cells, and none is roomie
   expect(bandStufe(81, ZIEL)).toBe('dicht')
   expect(bandStufe(80, ZIEL)).toBe('minimal')
   expect(bandStufe(77, ZIEL)).toBe('minimal')
-  expect(bandStufe(76, ZIEL)).toBe('zwei')
+  expect(bandStufe(76, ZIEL)).toBe('gestapelt')
+  expect(bandStufe(62, ZIEL)).toBe('gestapelt')
   expect(bandStufe(50, ZIEL)).toBe('zwei')
 
-  const order = ['zwei', 'minimal', 'dicht', 'icons']
+  const order = ['zwei', 'gestapelt', 'minimal', 'dicht', 'icons']
   const steps = Array.from({ length: 160 }, (_, i) => order.indexOf(bandStufe(i + 1, ZIEL)))
   expect(steps).toEqual([...steps].sort((a, b) => a - b))
 
@@ -314,7 +316,7 @@ test('the band picks the roomiest layout that fits its cells, and none is roomie
   expect(bandBreite('icons', { ...ZIEL, percent: null })).toBeLessThan(bandBreite('icons', ZIEL))
   expect(bandBreite('zwei', ZIEL)).toBe(Number.POSITIVE_INFINITY)
   // Each layout takes less room than the one before it.
-  const widths = (['icons', 'dicht', 'minimal'] as const).map(stufe => bandBreite(stufe, ZIEL))
+  const widths = (['icons', 'dicht', 'minimal', 'gestapelt'] as const).map(stufe => bandBreite(stufe, ZIEL))
   expect(widths).toEqual([...widths].sort((a, b) => b - a))
 })
 
@@ -340,7 +342,7 @@ test('the layouts switch where the metrics of the desktop screenshots put them',
     'dicht',
     'minimal',
     'minimal',
-    'zwei',
+    'gestapelt',
   ])
 })
 
@@ -352,14 +354,56 @@ test('the band stays in its layout until the room for a roomier one is clear', a
   expect(bandStufe(77, claude, 'minimal')).toBe('minimal')
   expect(bandStufe(78, claude, 'minimal')).toBe('dicht')
   expect(bandStufe(73, claude)).toBe('minimal')
-  expect(bandStufe(73, claude, 'zwei')).toBe('zwei')
-  expect(bandStufe(74, claude, 'zwei')).toBe('minimal')
+  expect(bandStufe(73, claude, 'gestapelt')).toBe('gestapelt')
+  expect(bandStufe(74, claude, 'gestapelt')).toBe('minimal')
   expect(bandStufe(82, claude)).toBe('icons')
   expect(bandStufe(82, claude, 'dicht')).toBe('dicht')
   expect(bandStufe(83, claude, 'dicht')).toBe('icons')
   // Getting less room is never held back: the old layout would not fit.
   expect(bandStufe(74, claude, 'icons')).toBe('minimal')
   expect(bandStufe(30, claude, 'icons')).toBe('zwei')
+})
+
+test('with less room than one line needs, PRs stand above Issues and the rest keeps its place', async () => {
+  // The band of the screenshot: 21 characters, raised "+x" on both counts, a dev server's icon, 18 %.
+  const inhalt = { name: 21, prs: 4, issues: 4, percent: 2, hasDev: true }
+  for (const isMono of [false, true]) {
+    const stufen = Array.from({ length: 140 }, (_, i) => bandStufe(i + 1, inhalt, null, isMono))
+    const erst = stufen.indexOf('gestapelt') + 1
+    const letzt = stufen.lastIndexOf('gestapelt') + 1
+    // A wide stretch below the one-line layouts, down to a short name.
+    expect(letzt - erst).toBeGreaterThan(12)
+    // At its roomy end the name is whole and the percentage shows; less room takes the percentage, then the name.
+    expect(gestapeltPlatz(letzt, inhalt, isMono)).toMatchObject({ hasPercent: true })
+    expect(gestapeltPlatz(letzt, inhalt, isMono).name).toBeGreaterThanOrEqual(21)
+    expect(gestapeltPlatz(erst, inhalt, isMono)).toEqual({ hasPercent: false, name: 8 })
+    const namen = Array.from({ length: letzt - erst + 1 }, (_, i) => gestapeltPlatz(erst + i, inhalt, isMono))
+    expect(namen.filter(one => one.hasPercent).every(one => one.name >= 21)).toBe(true)
+  }
+})
+
+test('the stacked band is one row with a column of two counts, and the open repair entries keep that shape', async ($, on) => {
+  await startBand($, on, `${BETA}\\.claude\\worktrees\\a`)
+
+  const { band } = await repairBand($, 60)
+  const rows = await bandRows(band)
+  expect(rows).toHaveLength(1)
+  expect(rows[0].props).toMatchObject({ flexWrap: 'nowrap', overflow: 'hidden', alignItems: 'center' })
+  const zahlen = await band.find({ key: 'zahlen' })
+  expect(zahlen?.props.flexDirection).toBe('column')
+  expect(zahlen?.children).toHaveLength(2)
+  // The order of the one-line band: actions, counts, gauge, overview and settings.
+  const keys = (await band.findAll({ type: 'Button' })).map(button => String(button.key))
+  expect(keys).toEqual(['fable', 'meinung', 'review', 'repair', 'prs', 'issues', 'kontext', 'uebersicht', 'einstellungen'])
+
+  await band.press({ key: 'repair' })
+  const leiste = await band.find({ key: 'repair-leiste' })
+  expect(leiste?.props.flexDirection).toBe('column')
+  expect(leiste?.children).toHaveLength(2)
+  for (const key of ['repair-ui', 'repair-repo', 'upgrade']) {
+    expect(await band.find({ key })).toBeDefined()
+  }
+  await band.unmount()
 })
 
 test('a name too long for the first row of the two-row band is cut with an ellipsis', async () => {
@@ -1683,7 +1727,7 @@ async function drawBand($: Tested, bodyColumns: number, surface: 'desktop' | 'te
   return shown
 }
 
-test('the band lays itself out by its cells: icons, closer together, only the ring, then two rows', async ($, on) => {
+test('the band lays itself out by its cells: icons, closer together, only the ring, then the counts stacked, then two rows', async ($, on) => {
   await startBand($, on, `${BETA}\\.claude\\worktrees\\a`)
 
   // The ring with its percentage; the actions are icon fields, in every layout.
@@ -1698,12 +1742,15 @@ test('the band lays itself out by its cells: icons, closer together, only the ri
   const minimal = await drawBand($, 66)
   expect(minimal).toMatchObject({ isStacked: false, actions: ICON_FIELDS, hasPercent: false })
 
+  // PRs above Issues, still one row.
+  expect(await drawBand($, 60)).toMatchObject({ isStacked: false, actions: ICON_FIELDS, name: ' Beta' })
+
   // Two rows: the gauge stays above, with the name.
   const narrow = await drawBand($, 30)
   expect(narrow).toMatchObject({ isStacked: true, actions: ICON_FIELDS, hasPercent: true, name: ' Beta' })
 
   expect((await $.command.run({ ...RUN, args: 'breite' })).text).toBe(
-    'Das Band hat 30 Zellen und ist im Layout „zwei“ gezeichnet (Name: 4 Zeichen). In einer Zeile braucht es: icons 74, dicht 69, minimal 65 Zellen.',
+    'Das Band hat 30 Zellen und ist im Layout „zwei“ gezeichnet (Name: 4 Zeichen). In einer Zeile braucht es: icons 74, dicht 69, minimal 65 Zellen; mit PRs über Issues (gestapelt) mindestens 58.',
   )
 })
 
@@ -1753,10 +1800,10 @@ test('the one-row band spreads to its ends: the actions flush right, and the per
 test('the band keeps its layout over a narrow stretch while the window is dragged wider', async ($, on) => {
   await startBand($, on, `${BETA}\\.claude\\worktrees\\a`)
 
-  // Beta's smallest one-row layout needs about 65 cells: it fits at 65, but the band came from two rows.
+  // Beta's stacked layout needs 58 cells: it fits at 58, but the band came from two rows.
   expect((await drawBand($, 30)).isStacked).toBe(true)
-  expect((await drawBand($, 65)).isStacked).toBe(true)
-  expect((await drawBand($, 66)).isStacked).toBe(false)
+  expect((await drawBand($, 58)).isStacked).toBe(true)
+  expect((await drawBand($, 59)).isStacked).toBe(false)
   // Narrowing again is not held back.
   expect((await drawBand($, 30)).isStacked).toBe(true)
 })
@@ -1893,7 +1940,7 @@ test('on the terminal a character is a whole cell: the layouts switch by its own
     'dicht',
     'minimal',
     'minimal',
-    'zwei',
+    'gestapelt',
   ])
   // 81 columns fit the roomy layout on the terminal (gaps are what `columnGap` says) but not on the desktop.
   expect(bandStufe(81, claude)).toBe('dicht')
@@ -3111,14 +3158,14 @@ test('on the desktop every action is drawn as Svg, centered in the row, with a B
     // The gauge's ring stands before the overview and the settings; in the two-row band it leads the first row.
     const ring = kontextIcon(8).alt
     const alts = icons.map(([, icon]) => icon.alt)
-    const wanted = bodyColumns < 65 ? [ring, ...alts] : [...alts.slice(0, -2), ring, ...alts.slice(-2)]
+    const wanted = bodyColumns < 58 ? [ring, ...alts] : [...alts.slice(0, -2), ring, ...alts.slice(-2)]
     expect(svgs.map(svg => svg.props.alt)).toEqual(wanted)
     // Every image is as wide as its field and as tall as its drawing, so the viewBox centers the glyph in
     // the field the Button's hover patch covers.
     const sizes = icons.map(([, icon]) => [ICON_BOX * CELL_PX, 'height' in icon ? icon.height : ICON_SVG_SIZE])
     const ringSize = [ICON_BOX * CELL_PX, ICON_SVG_SIZE]
     expect(svgs.map(svg => [svg.props.width, svg.props.height])).toEqual(
-      bodyColumns < 65 ? [ringSize, ...sizes] : [...sizes.slice(0, -2), ringSize, ...sizes.slice(-2)],
+      bodyColumns < 58 ? [ringSize, ...sizes] : [...sizes.slice(0, -2), ringSize, ...sizes.slice(-2)],
     )
     // The Buttons that take the press are still there, in the order of the icons.
     expect(keys.filter(key => ACTION_KEYS.includes(key))).toEqual(['fable', 'meinung', 'review', 'repair', 'uebersicht', 'einstellungen'])
@@ -3834,10 +3881,10 @@ test('a head without runs is asked once; one pushed while the session watches wa
   expect(await ciOf($)).toMatchObject({ stand: 'CI: -', karte: 'CI: kein Lauf für den gepushten Stand' })
 })
 
-test('PRs, Issues and CI stand side by side: no Box of the band stacks them', async ($, on) => {
+test('PRs, Issues and CI stand side by side outside the stacked layout: no Box of the band stacks them', async ($, on) => {
   await startBand($, on, `${BETA}\\.claude\\worktrees\\a`)
 
-  for (const bodyColumns of [120, 70, 60]) {
+  for (const bodyColumns of [120, 70, 50]) {
     const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface: 'desktop' })
     const boxes = await ui.findAll({ type: 'Box' })
     await ui.unmount()
